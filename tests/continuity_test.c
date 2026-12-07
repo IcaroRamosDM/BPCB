@@ -178,10 +178,10 @@ int main(int argc, char **argv) {
     json_object_put(bad);
     json_object_put(journal);
     json_object *plot =
-        json_tokener_parse("{\"selected\":\"HV "
-                           "estimada\",\"view\":{\"from\":0,\"to\":4,\"cursor_a\":1,\"cursor_b\":3}"
-                           ",\"series\":[{\"name\":\"HV "
-                           "estimada\",\"unit\":\"V\",\"target\":100,\"limit\":120,\"dropped\":300,"
+        json_tokener_parse("{\"selected\":\"Tensão "
+                           "simulada\",\"view\":{\"from\":0,\"to\":4,\"cursor_a\":1,\"cursor_b\":3}"
+                           ",\"series\":[{\"name\":\"Tensão "
+                           "simulada\",\"unit\":\"V\",\"target\":100,\"limit\":120,\"dropped\":300,"
                            "\"points\":[[0,0],[1,60],[2,85],[3,94],[4,99]]},{\"name\":\"=sinal de "
                            "teste\",\"unit\":\"V\",\"points\":[[0,1],[4,1.2]]}]}");
     assert(!bc_plot_validate(plot, &e));

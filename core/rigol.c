@@ -267,12 +267,9 @@ json_object *bc_rigol_read(const char *endpoint, const char *field, int (*cancel
             if (!strcmp(metric, allowed[i]))
                 generic = 1;
     }
-    if (!generic)
-        channel = 1;
     if (diagnostic)
         c.deadline = instant() + 10;
-    if (strcmp(field, "identify") && strcmp(field, "cap_inicial") && strcmp(field, "cap_final") &&
-        strcmp(field, "cap_tempo") && !diagnostic && !generic) {
+    if (strcmp(field, "identify") && !diagnostic && !generic) {
         bc_fail(e, "Leitura Rigol desconhecida.");
         return NULL;
     }
@@ -332,47 +329,6 @@ json_object *bc_rigol_read(const char *endpoint, const char *field, int (*cancel
             if (number(&c, command, &value))
                 goto done;
         }
-    } else if (strcmp(field, "identify")) {
-        if (require_value(&c, ":CHANnel1:UNITs?\n", "VOLT",
-                          "CH1 precisa usar a unidade de tensão (V)."))
-            goto done;
-        if (strcmp(field, "cap_inicial") &&
-            require_value(&c, ":TRIGger:STATus?\n", "STOP",
-                          "Congele a captura do ensaio no Rigol antes de ler."))
-            goto done;
-        if (!strcmp(field, "cap_tempo")) {
-            double a, b;
-            if (require_value(&c, ":CURSor:MODE?\n", "MAN",
-                              "Selecione os cursores manuais no Rigol.") ||
-                require_value(&c, ":CURSor:MANual:TYPE?\n", "TIME",
-                              "Selecione cursores de tempo no Rigol.") ||
-                require_value(&c, ":CURSor:MANual:SOURce?\n", "CHAN1",
-                              "Selecione CH1 como fonte dos cursores.") ||
-                number(&c, ":CURSor:MANual:CAX?\n", &a) || number(&c, ":CURSor:MANual:CBX?\n", &b))
-                goto done;
-            value = (b - a) * 1000;
-            if (value <= 0 || value > 2000) {
-                bc_fail(
-                    e,
-                    "Posicione A no início da carga e B na queda de CAP; B deve vir depois de A.");
-                goto done;
-            }
-        } else if (number(&c,
-                          !strcmp(field, "cap_final") ? ":MEASure:ITEM? VTOP,CHANnel1\n"
-                                                      : ":MEASure:ITEM? VAVG,CHANnel1\n",
-                          &value))
-            goto done;
-        if (!strcmp(field, "cap_inicial") && (value < 0 || value > 0.1)) {
-            bc_fail(e,
-                    "Média inicial: %.6g mV. Faixa: 0 a 100 mV (0,1 V). Confira CH1 antes da "
-                    "carga; Vpp/pico não é a tensão inicial média.",
-                    value * 1000);
-            goto done;
-        }
-        if (!strcmp(field, "cap_final") && (value <= 0 || value > 5.5)) {
-            bc_fail(e, "Patamar do Rigol fora da faixa de 0 a 5,5 V.");
-            goto done;
-        }
     }
     result = json_object_new_object();
 describe:
@@ -384,20 +340,12 @@ describe:
     json_object_object_add(result, "queried_at", json_object_new_string(stamp));
     g_free(stamp);
     g_date_time_unref(date);
-    if (strcmp(field, "identify") && !diagnostic) {
+    if (generic) {
+        int interval = !strcmp(metric, "TIME");
         json_object_object_add(result, "value", json_object_new_double(value));
-        json_object_object_add(result, "unit",
-                               json_object_new_string((!strcmp(field, "cap_tempo") ||
-                                                       (generic && !strcmp(metric, "TIME")))
-                                                          ? "ms"
-                                                          : "V"));
-        json_object_object_add(
-            result, "measurement",
-            json_object_new_string(generic
-                                       ? (!strcmp(metric, "TIME") ? "CURSOR_DELTA_TIME" : metric)
-                                   : !strcmp(field, "cap_inicial") ? "VAVG"
-                                   : !strcmp(field, "cap_final")   ? "VTOP"
-                                                                   : "CURSOR_DELTA_TIME"));
+        json_object_object_add(result, "unit", json_object_new_string(interval ? "ms" : "V"));
+        json_object_object_add(result, "measurement",
+                               json_object_new_string(interval ? "CURSOR_DELTA_TIME" : metric));
         json_object_object_add(result, "channel", json_object_new_int(channel));
     }
 done:

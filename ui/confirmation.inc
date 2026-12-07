@@ -88,9 +88,7 @@
         confirmation_measurement = json_object_get_boolean(bc_get(event, "measurement"));
         confirmation_id = bc_str(event, "id");
         confirmation_number = json_object_get_boolean(bc_get(event, "number"));
-        if (confirmation_instrument_request.rfind("read:", 0) == 0 ||
-            confirmation_id == "cap_inicial" || confirmation_id == "cap_final" ||
-            confirmation_id == "cap_tempo") {
+        if (confirmation_instrument_request.rfind("read:", 0) == 0) {
             rigol_read->show();
             rigol_details->show();
         } else {
@@ -108,7 +106,7 @@
         if (confirmation_base_unit == "V") {
             confirmation_unit->add("V");
             confirmation_unit->add("mV");
-            confirmation_unit->value(confirmation_id == "cap_inicial" ? 1 : 0);
+            confirmation_unit->value(0);
         } else if (confirmation_base_unit == "ms" || confirmation_base_unit == "s" ||
                    confirmation_base_unit == "us") {
             confirmation_unit->add("ms");
@@ -127,8 +125,6 @@
                 confirmation_unit->value(i);
         confirmation_label->copy_label(
             "Leitura medida · escolha a unidade ou escreva-a junto do valor");
-        if (confirmation_id == "cap_inicial")
-            confirmation_error->copy_label("Faixa esperada: 0 a 100 mV. Exemplo: 10 mV = 0,010 V.");
         if (confirmation_number)
             confirmation_unit->show();
         else
