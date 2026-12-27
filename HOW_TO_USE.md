@@ -1,4 +1,4 @@
-# BPCB 0.16.2 · Primeiro teste sem placa
+# BPCB 0.16.3 · Primeiro teste sem placa
 
 [Compilação no Linux](README.md#compilar-no-linux) · [English](#english) · [Español](#español)
 

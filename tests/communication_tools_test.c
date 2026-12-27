@@ -300,6 +300,14 @@ static void assess_extreme_reference(void) {
     json_object_object_add(reading, "value", json_object_new_double(-DBL_MIN));
     bc_assess(reading);
     CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "expected", json_object_new_double(0.119));
+    json_object_object_add(reading, "value", json_object_new_double(0));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "tolerance_pct", json_object_new_double(50));
+    json_object_object_add(reading, "value", json_object_new_double(0.0595));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
     json_object_object_add(reading, "expected", json_object_new_double(-4));
     json_object_object_add(reading, "tolerance_abs", json_object_new_double(6));
     json_object_object_add(reading, "value", json_object_new_double(2));
@@ -308,6 +316,20 @@ static void assess_extreme_reference(void) {
     json_object_object_add(reading, "value", json_object_new_double(2.1));
     bc_assess(reading);
     CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    /* Com margem absoluta fixa, inverter os argumentos preserva a distância. */
+    json_object_object_add(reading, "tolerance_pct", json_object_new_double(0));
+    json_object_object_add(reading, "tolerance_abs", json_object_new_double(0x1p60));
+    json_object_object_add(reading, "expected", json_object_new_double(1));
+    json_object_object_add(reading, "value", json_object_new_double(-0x1p60));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "expected", json_object_new_double(-0x1p60));
+    json_object_object_add(reading, "value", json_object_new_double(1));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "value", json_object_new_double(0));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
     json_object_put(reading);
 }
 

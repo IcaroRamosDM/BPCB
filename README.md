@@ -4,11 +4,13 @@
 
 Executor de testes para PCBs, com pacotes `.bancada`, interface gráfica e ferramentas de comunicação. Os pacotes podem ser produzidos pelo [BPCB Studio](https://github.com/IcaroRamosDM/BPCB-Studio).
 
-A versão 0.16.2 abre pacotes de teste, registra medições e exporta relatórios. Na bancada, o BPCB pode comunicar por I²C, SPI, UART ou JTAG. Para experimentar a interface sem conectar uma placa, abra a demonstração em simulação.
+A versão 0.16.3 abre pacotes de teste, registra medições e exporta relatórios. Na bancada, o BPCB pode comunicar por I²C, SPI, UART ou JTAG. Para experimentar a interface sem conectar uma placa, abra a demonstração em simulação.
 
 [Primeiro teste sem placa](HOW_TO_USE.md) · [English](HOW_TO_USE.md#english) · [Español](HOW_TO_USE.md#español) · [Direitos e contato](LICENSE.txt)
 
 Ao comparar bytes, o programa informa resultado inconclusivo se os dados esperados, os recebidos ou a máscara contiverem um caractere nulo no meio do texto. Confira o campo completo antes de repetir a simulação.
+
+As margens de tolerância incluem os valores exatamente sobre o limite. O programa preserva a diferença entre leituras de sinais opostos mesmo quando uma delas é muito pequena diante da outra.
 
 ## Compilar no Linux
 

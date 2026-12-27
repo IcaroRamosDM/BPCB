@@ -1,8 +1,8 @@
 #include <windows.h>
 1 RT_MANIFEST "bpcb.manifest"
 1 VERSIONINFO
-FILEVERSION 0,16,2,0
-PRODUCTVERSION 0,16,2,0
+FILEVERSION 0,16,3,0
+PRODUCTVERSION 0,16,3,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0
 FILEOS VOS_NT_WINDOWS32
@@ -13,9 +13,9 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "FileDescription", "BPCB"
-            VALUE "FileVersion", "0.16.2"
+            VALUE "FileVersion", "0.16.3"
             VALUE "ProductName", "BPCB"
-            VALUE "ProductVersion", "0.16.2"
+            VALUE "ProductVersion", "0.16.3"
         END
     END
     BLOCK "VarFileInfo"
