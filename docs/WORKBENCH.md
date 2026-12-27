@@ -1,4 +1,4 @@
-# BPCB 0.16.1 — preparação, quadros UART e entrega de firmware
+# BPCB 0.16.2 — preparação, quadros UART e entrega de firmware
 
 Recursos disponíveis desde 0.16.0. [Exemplo passo a passo](../HOW_TO_USE.md).
 

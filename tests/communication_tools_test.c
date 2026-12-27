@@ -265,6 +265,25 @@ static void byte_assessment(void) {
     json_object_put(m);
 }
 
+static void reject_truncated_bytes(void) {
+    const char *fields[] = {"expected_bytes", "received_bytes", "mask_bytes"};
+    const char truncated[] = "22\0AB";
+    json_object *reading = json_tokener_parse(
+        "{\"byte_comparison\":true,\"value\":1,\"communication_valid\":true,"
+        "\"expected_bytes\":\"22\",\"received_bytes\":\"22\",\"mask_bytes\":\"22\"}");
+    CHECK(reading != NULL);
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
+        json_object_object_add(reading, fields[i],
+                               json_object_new_string_len(truncated, sizeof truncated - 1));
+        bc_assess(reading);
+        CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+        json_object_object_add(reading, fields[i], json_object_new_string("22"));
+        bc_assess(reading);
+        CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    }
+    json_object_put(reading);
+}
+
 static void assess_extreme_reference(void) {
     json_object *reading = json_object_new_object();
     json_object_object_add(reading, "expected", json_object_new_double(DBL_MAX));
@@ -357,6 +376,7 @@ int main(void) {
     assess_extreme_reference();
     reject_null_criteria();
     byte_assessment();
+    reject_truncated_bytes();
     assess_protocol_and_payload();
     profiles();
     backup_profiles();

@@ -1,4 +1,4 @@
-# Comunicação · BPCB 0.16.1
+# Comunicação · BPCB 0.16.2
 
 Este guia cobre os recursos introduzidos na versão 0.13.0.
 Para experimentar sem equipamento, siga o [exemplo de simulação](../HOW_TO_USE.md).

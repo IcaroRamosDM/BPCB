@@ -5,7 +5,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define BC_VERSION "0.16.1"
+#define BC_VERSION "0.16.2"
 #define BC_API 2
 
 typedef struct {
