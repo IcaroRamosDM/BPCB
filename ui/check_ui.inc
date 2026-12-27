@@ -315,6 +315,44 @@
         if (json_object_array_length(history_items) != 1)
             throw std::runtime_error("Opt-out não respeitado");
         history_dialog->hide();
+        show_session();
+        if (session_ids.empty())
+            throw std::runtime_error("Demonstração sem ensaios");
+        session_choices->check_none();
+        session_choices->checked(1, 1);
+        // A past failure cannot disappear when only the first events fit in history.
+        auto *previous_record = current_record;
+        auto *finished = json_tokener_parse("{\"status\":\"ok\"}");
+        for (int scenario = 0; scenario < 4; ++scenario) {
+            begin_session();
+            if (session_queue.size() != 1)
+                throw std::runtime_error("Exemplo sem uma etapa selecionada");
+            session_queue.push_back(session_queue.front());
+            auto *steps = bc_get(session_record, "steps");
+            json_object_array_add(steps, bc_clone(json_object_array_get_idx(steps, 0)));
+            session_waiting = true;
+            current_record = scenario == 0
+                                 ? json_tokener_parse("{\"events\":[],\"events_truncated\":true,"
+                                                      "\"measurement_failed\":true}")
+                                 : nullptr;
+            if (scenario == 2)
+                current_record = json_tokener_parse("{\"events\":[],\"events_truncated\":true,"
+                                                    "\"measurement_inconclusive\":true}");
+            if (scenario == 3)
+                json_object_object_add(finished, "status", json_object_new_string("error"));
+            session_finished(finished);
+            if (current_record)
+                json_object_put(current_record);
+            current_record = previous_record;
+            if (session_active || session_waiting || session_success || session_index != 1 ||
+                session_summary.size() != 1 ||
+                (scenario == 2 &&
+                 session_summary.front().find("inconclusiva") == std::string::npos) ||
+                strcmp(bc_str(json_object_array_get_idx(steps, 1), "summary"), "Pendente"))
+                throw std::runtime_error("Sessão avançou sem resultado válido");
+        }
+        json_object_put(finished);
+        session_dialog->hide();
         for (int tab = 0; tab < 6; tab++) {
             show_lab(tab);
             qa_capture(lx_dialog, fs::path(dir) / ("laboratorio-" + std::to_string(tab) + ".png"));

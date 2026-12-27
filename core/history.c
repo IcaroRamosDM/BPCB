@@ -89,6 +89,23 @@ void bc_history_event(json_object *record, json_object *event) {
     if (!record || !strcmp(bc_str(event, "type"), "manual_state") ||
         !strcmp(bc_str(event, "type"), "sample"))
         return;
+    /* O limite de detalhes não pode apagar o resultado da sessão. Leituras informativas
+       sem critério continuam válidas, mas uma comparação solicitada precisa de resposta. */
+    if (!strcmp(bc_str(event, "type"), "measurement")) {
+        const char *verdict = bc_str(event, "verdict");
+        /* Um critério nulo também exige registro de resultado inconclusivo. */
+        json_object *comparison = NULL;
+        int has_comparison = json_object_object_get_ex(event, "byte_comparison", &comparison);
+        int required = json_object_object_get_ex(event, "expected", NULL) ||
+                       json_object_object_get_ex(event, "expected_min", NULL) ||
+                       json_object_object_get_ex(event, "expected_max", NULL) ||
+                       (has_comparison && (!json_object_is_type(comparison, json_type_boolean) ||
+                                           json_object_get_boolean(comparison)));
+        if (!strcmp(verdict, "fail"))
+            json_object_object_add(record, "measurement_failed", json_object_new_boolean(1));
+        else if (required && strcmp(verdict, "pass"))
+            json_object_object_add(record, "measurement_inconclusive", json_object_new_boolean(1));
+    }
     size_t bytes = strlen(json_object_to_json_string_ext(event, JSON_C_TO_STRING_PLAIN));
     if (bc_num(record, "recorded_bytes") + (double)bytes > 3 * 1024 * 1024) {
         json_object_object_add(record, "events_truncated", json_object_new_boolean(1));

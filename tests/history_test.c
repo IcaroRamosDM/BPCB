@@ -33,8 +33,63 @@ static json_object *run(const char *root, const char *test, json_object *values,
     return end;
 }
 
+static void check_late_failure(int limit_bytes) {
+    bc_error error = {{0}};
+    json_object *record = bc_record_new("board", "test", NULL, &error);
+    assert(record);
+    if (limit_bytes) {
+        json_object_object_add(record, "recorded_bytes", json_object_new_int(3 * 1024 * 1024));
+    } else {
+        json_object *status = json_tokener_parse("{\"type\":\"status\"}");
+        for (int i = 0; i < 2048; ++i)
+            bc_history_event(record, status);
+        json_object_put(status);
+    }
+    size_t retained = json_object_array_length(bc_get(record, "events"));
+    json_object *reading = json_tokener_parse("{\"type\":\"measurement\",\"verdict\":\"pass\"}");
+    bc_history_event(record, reading);
+    assert(json_object_get_boolean(bc_get(record, "events_truncated")));
+    assert(!json_object_get_boolean(bc_get(record, "measurement_failed")));
+    json_object_object_add(reading, "verdict", json_object_new_string("none"));
+    bc_history_event(record, reading);
+    assert(!json_object_get_boolean(bc_get(record, "measurement_inconclusive")));
+    json_object_object_add(reading, "byte_comparison", json_object_new_boolean(1));
+    json_object_object_add(reading, "expected_bytes", json_object_new_string("12 22"));
+    json_object_object_add(reading, "received_bytes", json_object_new_string("GG"));
+    bc_assess(reading);
+    bc_history_event(record, reading);
+    assert(json_object_get_boolean(bc_get(record, "measurement_inconclusive")));
+    json_object_object_add(reading, "verdict", json_object_new_string("fail"));
+    bc_history_event(record, reading);
+    json_object_object_add(reading, "verdict", json_object_new_string("pass"));
+    bc_history_event(record, reading);
+    assert(json_object_get_boolean(bc_get(record, "measurement_failed")));
+    assert(json_object_array_length(bc_get(record, "events")) == retained);
+    json_object_put(reading);
+    json_object_put(record);
+}
+
+static void check_null_criteria(void) {
+    const char *fields[] = {"expected", "expected_min", "expected_max", "byte_comparison"};
+    for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
+        bc_error error = {{0}};
+        json_object *record = bc_record_new("board", "test", NULL, &error);
+        json_object *reading = json_tokener_parse("{\"type\":\"measurement\",\"value\":0}");
+        assert(record && reading);
+        json_object_object_add(reading, fields[i], NULL);
+        bc_assess(reading);
+        bc_history_event(record, reading);
+        assert(json_object_get_boolean(bc_get(record, "measurement_inconclusive")));
+        json_object_put(reading);
+        json_object_put(record);
+    }
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
+    check_null_criteria();
+    check_late_failure(0);
+    check_late_failure(1);
     char root[] = "/tmp/bpcb-history-XXXXXX";
     assert(mkdtemp(root));
     bc_error e = {{0}};

@@ -374,13 +374,26 @@
         if (!session_active || !session_waiting)
             return;
         std::string summary = run_status(bc_str(end, "status"));
-        bool failed = false;
         auto *events = bc_get(current_record, "events");
-        for (size_t i = 0; i < json_object_array_length(events); i++)
-            if (!std::strcmp(bc_str(json_object_array_get_idx(events, i), "verdict"), "fail"))
-                failed = true;
-        if (failed)
+        const bool has_record = json_object_is_type(events, json_type_array);
+        const bool inconclusive =
+            json_object_get_boolean(bc_get(current_record, "measurement_inconclusive"));
+        bool failed = json_object_get_boolean(bc_get(current_record, "measurement_failed"));
+        // Registros anteriores à criação do resumo ainda podem conter falhas nos eventos.
+        if (has_record && !failed) {
+            for (size_t i = 0; i < json_object_array_length(events); i++) {
+                if (!std::strcmp(bc_str(json_object_array_get_idx(events, i), "verdict"), "fail")) {
+                    failed = true;
+                    break;
+                }
+            }
+        }
+        if (!has_record)
+            summary = "Execução interrompida · registro indisponível";
+        else if (failed)
             summary += " · leitura fora da faixa";
+        else if (inconclusive)
+            summary = "Execução interrompida · comparação inconclusiva";
         auto *step = json_object_array_get_idx(bc_get(session_record, "steps"), session_index);
         if (step) {
             json_object_object_add(step, "summary", json_object_new_string(summary.c_str()));
@@ -390,10 +403,10 @@
         session_summary.push_back(summary);
         session_index++;
         session_waiting = false;
-        session_success = !std::strcmp(bc_str(end, "status"), "ok") && !failed &&
-                          session_index == session_queue.size();
-        if (std::strcmp(bc_str(end, "status"), "ok") || failed ||
-            session_index == session_queue.size())
+        const bool approved =
+            !std::strcmp(bc_str(end, "status"), "ok") && has_record && !failed && !inconclusive;
+        session_success = approved && session_index == session_queue.size();
+        if (!approved || session_success)
             session_active = false;
         update_session_summary();
         if (!close_after) {

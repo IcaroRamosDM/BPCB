@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "communication/internal.h"
 #include <errno.h>
+#include <float.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -264,8 +265,99 @@ static void byte_assessment(void) {
     json_object_put(m);
 }
 
+static void assess_extreme_reference(void) {
+    json_object *reading = json_object_new_object();
+    json_object_object_add(reading, "expected", json_object_new_double(DBL_MAX));
+    json_object_object_add(reading, "tolerance_pct", json_object_new_double(100));
+    json_object_object_add(reading, "value", json_object_new_double(-DBL_MAX));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "value", json_object_new_double(0));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "value", json_object_new_double(-0.0));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "value", json_object_new_double(-DBL_MIN));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "expected", json_object_new_double(-4));
+    json_object_object_add(reading, "tolerance_abs", json_object_new_double(6));
+    json_object_object_add(reading, "value", json_object_new_double(2));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "value", json_object_new_double(2.1));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_put(reading);
+}
+
+static void reject_null_criteria(void) {
+    /* Um campo explícito com valor nulo não equivale a uma opção omitida. */
+    const char *criteria[] = {"byte_comparison", "expected", "expected_min", "expected_max"};
+    json_object *reading = json_tokener_parse("{\"value\":0,\"communication_valid\":true}");
+    for (size_t i = 0; i < sizeof criteria / sizeof criteria[0]; ++i) {
+        json_object_object_add(reading, criteria[i], NULL);
+        bc_assess(reading);
+        CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+        json_object_object_del(reading, criteria[i]);
+    }
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "byte_comparison", json_object_new_boolean(1));
+    json_object_object_add(reading, "expected_bytes", json_object_new_string("00"));
+    json_object_object_add(reading, "received_bytes", json_object_new_string("00"));
+    const char *options[] = {"mask_bytes", "comparison_bits"};
+    for (size_t i = 0; i < sizeof options / sizeof options[0]; ++i) {
+        json_object_object_add(reading, options[i], NULL);
+        bc_assess(reading);
+        CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+        json_object_object_del(reading, options[i]);
+    }
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "communication_valid", NULL);
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_put(reading);
+}
+
+static void assess_protocol_and_payload(void) {
+    json_object *reading = json_tokener_parse("{\"value\":4628,\"communication_valid\":true}");
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    json_object_object_add(reading, "byte_comparison", json_object_new_string("true"));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+    json_object_object_add(reading, "byte_comparison", json_object_new_boolean(1));
+    json_object_object_add(reading, "expected_bytes", json_object_new_string("12 14"));
+    json_object_object_add(reading, "received_bytes", json_object_new_string("12 15"));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_object_add(reading, "mask_bytes", json_object_new_string("FF 00"));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "pass"));
+    CHECK(strstr(bc_str(reading, "criterion"), "bytes") != NULL);
+    json_object_object_add(reading, "received_bytes", json_object_new_string("GG"));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+    json_object_object_add(reading, "received_bytes", json_object_new_string("12 14"));
+    json_object_object_add(reading, "communication_valid", json_object_new_boolean(0));
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "fail"));
+    json_object_put(reading);
+    reading =
+        json_tokener_parse("{\"value\":4628,\"expected_min\":10,\"communication_valid\":true}");
+    bc_assess(reading);
+    CHECK(!strcmp(bc_str(reading, "verdict"), "none"));
+    json_object_put(reading);
+}
+
 int main(void) {
+    assess_extreme_reference();
+    reject_null_criteria();
     byte_assessment();
+    assess_protocol_and_payload();
     profiles();
     backup_profiles();
     formats();
