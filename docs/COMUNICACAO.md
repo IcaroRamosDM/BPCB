@@ -1,4 +1,7 @@
-# Comunicação da PCB — BPCB 0.13.0
+# Comunicação · BPCB 0.16.1
+
+Este guia cobre os recursos introduzidos na versão 0.13.0.
+Para experimentar sem equipamento, siga o [exemplo de simulação](../HOW_TO_USE.md).
 
 Abra **Ferramentas → Comunicação da PCB**. Escolha modelo e barramento, atualize os dispositivos e selecione a porta/caminho. Confira as ligações, GND e tensão lógica do módulo e da PCB, marque a conferência e clique **Usar seleção**. A escolha vale para esta abertura do BPCB. Uma edição posterior invalida a conferência; reaplique antes de executar. Não há salvamento automático de parâmetros nem ativação automática do histórico.
 

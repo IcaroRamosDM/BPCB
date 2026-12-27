@@ -1,4 +1,7 @@
-# Comunicação avançada — BPCB 0.14.0
+# Comunicação avançada · BPCB 0.16.1
+
+As funções abaixo estão disponíveis desde 0.14.0. Para testar o editor sem
+um dispositivo, siga o [exemplo de quadro UART](../HOW_TO_USE.md).
 
 Abra **Ferramentas → Comunicação da PCB → Terminal e exploradores**.
 Escolha primeiro o adaptador, barramento, interface/mode CH347 e parâmetros.

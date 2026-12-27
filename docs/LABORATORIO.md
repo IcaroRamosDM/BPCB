@@ -1,6 +1,9 @@
-Atualização 0.16.0 (17/10/2026): consulte [WORKBENCH.md](WORKBENCH.md) para mapas, quadros UART e o novo fluxo. O contexto anterior abaixo permanece como histórico.
+# Laboratório · BPCB 0.16.1
 
-# Laboratório BPCB 0.15.0
+Para começar, siga o [exemplo sem placa](../HOW_TO_USE.md). Consulte o
+[guia atual](WORKBENCH.md) para os mapas e quadros UART disponíveis desde 0.16.0.
+
+## Referência histórica da versão 0.15.0
 
 Atualizado em 15/10/2026. BPCB executa ensaios; BPCB Studio 0.5 cria as sequências. São projetos independentes. O laboratório fica em **Ferramentas > Comunicação da PCB > Terminal e exploradores > Laboratório**. As operações manuais usam a seleção aplicada na janela Comunicação; as sequências instaladas usam os adaptadores associados a seus canais.
 

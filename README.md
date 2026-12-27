@@ -6,6 +6,8 @@ Executor de testes para PCBs, com pacotes `.bancada`, interface gráfica e ferra
 
 A versão 0.16.1 abre pacotes de teste, registra medições e exporta relatórios. Na bancada, o BPCB pode comunicar por I²C, SPI, UART ou JTAG. Para experimentar a interface sem conectar uma placa, abra a demonstração em simulação.
 
+[Primeiro teste sem placa](HOW_TO_USE.md) · [English](HOW_TO_USE.md#english) · [Español](HOW_TO_USE.md#español) · [Direitos e contato](LICENSE.txt)
+
 ## Compilar no Linux
 
 Requer Python 3.12+, CMake 3.20+, compiladores C17/C++17 e as bibliotecas de

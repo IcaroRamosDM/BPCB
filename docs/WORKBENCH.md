@@ -1,4 +1,6 @@
-# BPCB 0.16.0 — preparação, quadros UART e entrega de firmware
+# BPCB 0.16.1 — preparação, quadros UART e entrega de firmware
+
+Recursos disponíveis desde 0.16.0. [Exemplo passo a passo](../HOW_TO_USE.md).
 
 Abra **Laboratório** diretamente na tela inicial ou na lateral de uma bancada.
 **Preparar teste…** reúne o procedimento, os parâmetros atuais, a seleção de
