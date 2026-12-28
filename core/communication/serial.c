@@ -107,11 +107,11 @@ int bc_comm_serial_list(json_object *list, bc_error *e) {
             continue;
         char label[1024];
         snprintf(label, sizeof label, "%s · %.250s%s%.250s", port,
-                 *product ? product : bc_comm_serial_adapter(vid, pid), *serial ? " · série " : "",
-                 serial);
+                 *product ? product : bc_comm_serial_adapter(vid, pid),
+                 *serial ? bc_tr(" · série ") : "", serial);
         bc_comm_device(list, bc_comm_serial_adapter(vid, pid), port, serial, label,
-                       access(port, R_OK | W_OK) ? "Sem permissão serial"
-                                                 : "Porta serial detectada");
+                       access(port, R_OK | W_OK) ? bc_tr("Sem permissão serial")
+                                                 : bc_tr("Porta serial detectada"));
         ch347_serial_item(list, vid, pid);
     }
     closedir(d);
@@ -148,7 +148,7 @@ int bc_comm_serial_list(json_object *list, bc_error *e) {
         const char *serial = strrchr(instance, '\\');
         serial = serial ? serial + 1 : "";
         bc_comm_device(list, bc_comm_serial_adapter(vid, pid), port, serial,
-                       *friendly ? friendly : port, "Porta COM detectada");
+                       *friendly ? friendly : port, bc_tr("Porta COM detectada"));
         ch347_serial_item(list, vid, pid);
     }
     SetupDiDestroyDeviceInfoList(devices);
@@ -302,7 +302,7 @@ static int serial_wait(serial_io *s, int writing, unsigned timeout, bc_error *e)
         if (rc < 0 && errno == EINTR)
             continue;
         if (rc < 0)
-            return serial_fail(e, "aguardar");
+            return serial_fail(e, bc_tr("aguardar"));
         if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) {
             errno = ENODEV;
             return bc_fail(e, "Porta serial desconectada.");
@@ -319,12 +319,12 @@ static int serial_drain(serial_io *s, size_t bytes, bc_error *e) {
 #ifndef _WIN32
         int queued = 0;
         if (ioctl(s->fd, TIOCOUTQ, &queued) < 0)
-            return serial_fail(e, "conferir fila de transmissão");
+            return serial_fail(e, bc_tr("conferir fila de transmissão"));
 #else
         DWORD errors = 0;
         COMSTAT state = {0};
         if (!ClearCommError(s->handle, &errors, &state))
-            return serial_fail(e, "conferir fila de transmissão");
+            return serial_fail(e, bc_tr("conferir fila de transmissão"));
         DWORD queued = state.cbOutQue;
 #endif
         if (!queued)
@@ -361,12 +361,12 @@ static int serial_write(void *context, const uint8_t *data, size_t n, unsigned t
         if (count < 0 && (errno == EINTR || errno == EAGAIN))
             continue;
         if (count <= 0)
-            return serial_fail(e, "escrever");
+            return serial_fail(e, bc_tr("escrever"));
         at += (size_t)count;
 #else
         DWORD count = 0;
         if (!WriteFile(s->handle, data + at, (DWORD)(n - at), &count, NULL))
-            return serial_fail(e, "escrever");
+            return serial_fail(e, bc_tr("escrever"));
         if (!count) {
             errno = ETIMEDOUT;
             return bc_fail(e, "Tempo limite da escrita serial.");
@@ -390,7 +390,7 @@ static int serial_read(void *context, uint8_t *data, size_t n, unsigned timeout,
         if (count < 0 && (errno == EINTR || errno == EAGAIN))
             continue;
         if (count < 0)
-            return serial_fail(e, "ler");
+            return serial_fail(e, bc_tr("ler"));
         return (int)count;
     }
 #else
@@ -400,7 +400,7 @@ static int serial_read(void *context, uint8_t *data, size_t n, unsigned timeout,
             return -1;
         DWORD count = 0;
         if (!ReadFile(s->handle, data, (DWORD)n, &count, NULL))
-            return serial_fail(e, "ler");
+            return serial_fail(e, bc_tr("ler"));
         if (count)
             return (int)count;
         if (bc_comm_now() >= deadline) {
@@ -446,16 +446,16 @@ int bc_comm_serial_open(bc_comm *s, bc_error *e) {
 #ifndef _WIN32
     u->fd = open(bc_str(s->config, "device"), O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
     if (u->fd < 0) {
-        serial_fail(e, "abrir");
+        serial_fail(e, bc_tr("abrir"));
         goto fail;
     }
     if (ioctl(u->fd, TIOCEXCL) < 0) {
-        serial_fail(e, "obter acesso exclusivo");
+        serial_fail(e, bc_tr("obter acesso exclusivo"));
         goto fail;
     }
     u->exclusive = 1;
     if (!isatty(u->fd) || tcgetattr(u->fd, &u->previous) < 0) {
-        serial_fail(e, "identificar terminal");
+        serial_fail(e, bc_tr("identificar terminal"));
         goto fail;
     }
     u->restore = 1;
@@ -484,7 +484,7 @@ int bc_comm_serial_open(bc_comm *s, bc_error *e) {
     t.c_cc[VMIN] = 0;
     t.c_cc[VTIME] = 0;
     if (tcsetattr(u->fd, TCSANOW, &t) < 0) {
-        serial_fail(e, "configurar");
+        serial_fail(e, bc_tr("configurar"));
         goto fail;
     }
     int modem = 0;
@@ -495,12 +495,12 @@ int bc_comm_serial_open(bc_comm *s, bc_error *e) {
             modem = json_object_get_boolean(bc_get(s->config, "rts")) ? modem | TIOCM_RTS
                                                                       : modem & ~TIOCM_RTS;
         if (ioctl(u->fd, TIOCMSET, &modem) < 0) {
-            serial_fail(e, "configurar DTR/RTS");
+            serial_fail(e, bc_tr("configurar DTR/RTS"));
             goto fail;
         }
     }
     if (tcflush(u->fd, TCIFLUSH) < 0) {
-        serial_fail(e, "limpar entrada anterior");
+        serial_fail(e, bc_tr("limpar entrada anterior"));
         goto fail;
     }
 #else
@@ -508,12 +508,12 @@ int bc_comm_serial_open(bc_comm *s, bc_error *e) {
     snprintf(path, sizeof path, "\\\\.\\%s", bc_str(s->config, "device"));
     u->handle = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
     if (u->handle == INVALID_HANDLE_VALUE) {
-        serial_fail(e, "abrir");
+        serial_fail(e, bc_tr("abrir"));
         goto fail;
     }
     u->previous.DCBlength = sizeof u->previous;
     if (!GetCommState(u->handle, &u->previous) || !GetCommTimeouts(u->handle, &u->timeouts)) {
-        serial_fail(e, "ler configuração");
+        serial_fail(e, bc_tr("ler configuração"));
         goto fail;
     }
     u->restore = 1;
@@ -543,7 +543,7 @@ int bc_comm_serial_open(bc_comm *s, bc_error *e) {
     t.WriteTotalTimeoutConstant = (DWORD)bc_num(s->config, "timeout_ms");
     if (!SetCommState(u->handle, &d) || !SetCommTimeouts(u->handle, &t) ||
         !PurgeComm(u->handle, PURGE_RXCLEAR)) {
-        serial_fail(e, "configurar");
+        serial_fail(e, bc_tr("configurar"));
         goto fail;
     }
 #endif

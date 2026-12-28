@@ -462,8 +462,9 @@ json_object *bc_firmware_plan(json_object *request, bc_error *e) {
         }
         json_object_object_add(r, "communication", c);
         text(r, "boot_mode",
-             "Coloque o ESP32 no bootloader conforme sua placa; DTR/RTS/reset automático não são "
-             "acionados pelo BPCB.");
+             bc_tr("Coloque o ESP32 no bootloader conforme sua placa; DTR/RTS/reset automático não "
+                   "são "
+                   "acionados pelo BPCB."));
     } else {
         json_object *images = bc_get(manifest, "images"),
                     *q = openocd_request(request, manifest, json_object_array_get_idx(images, 0));
@@ -472,11 +473,13 @@ json_object *bc_firmware_plan(json_object *request, bc_error *e) {
         if (!p)
             goto bad;
         json_object_object_add(r, "openocd", p);
-        text(r, "stm32_multi_image",
-             json_object_array_length(images) > 1
-                 ? "BINs serão unidos em Intel HEX endereçado, sem preencher lacunas; uma única "
-                   "operação OpenOCD."
-                 : "Imagem única.");
+        text(
+            r, "stm32_multi_image",
+            json_object_array_length(images) > 1
+                ? bc_tr(
+                      "BINs serão unidos em Intel HEX endereçado, sem preencher lacunas; uma única "
+                      "operação OpenOCD.")
+                : bc_tr("Imagem única."));
     }
     json_object_object_add(r, "argv", args);
     args = NULL;
@@ -484,10 +487,12 @@ json_object *bc_firmware_plan(json_object *request, bc_error *e) {
         G_CHECKSUM_SHA256, json_object_to_json_string_ext(r, JSON_C_TO_STRING_PLAIN), -1);
     text(r, "sha256", digest);
     g_free(digest);
-    text(r, "scope",
-         "Prévia local. Gravação pode apagar setores e não é atômica. Cancelar não restaura "
-         "firmware. Não altera eFuses, option bytes ou proteções por comandos próprios; vetores "
-         "FPGA podem conter operações permanentes.");
+    text(
+        r, "scope",
+        bc_tr(
+            "Prévia local. Gravação pode apagar setores e não é atômica. Cancelar não restaura "
+            "firmware. Não altera eFuses, option bytes ou proteções por comandos próprios; vetores "
+            "FPGA podem conter operações permanentes."));
     return r;
 bad:
     json_object_put(args);

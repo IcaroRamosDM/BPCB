@@ -7,8 +7,8 @@
         if (!q)
             return;
         auto path =
-            choose_file("Exportar manifesto e imagens em um pacote",
-                        "Pacote de firmware\t*.bpcbfirmware", true, "firmware.bpcbfirmware");
+            choose_file(bc_tr("Exportar manifesto e imagens em um pacote"),
+                        bc_tr("Pacote de firmware\t*.bpcbfirmware"), true, "firmware.bpcbfirmware");
         if (path.empty()) {
             json_object_put(q);
             return;
@@ -24,8 +24,8 @@
     void lx_bundle_import() {
         if (busy)
             return;
-        auto path = choose_file("Inspecionar pacote portátil de firmware",
-                                "Pacote de firmware\t*.bpcbfirmware", false, "");
+        auto path = choose_file(bc_tr("Inspecionar pacote portátil de firmware"),
+                                bc_tr("Pacote de firmware\t*.bpcbfirmware"), false, "");
         if (path.empty())
             return;
         bundle_path = path;
@@ -41,8 +41,8 @@
         }
         if (op == "firmware_bundle_export") {
             lx_message(
-                "Pacote completo exportado: manifesto e imagens com SHA-256. A ferramenta de "
-                "gravação continua separada.");
+                bc_tr("Pacote completo exportado: manifesto e imagens com SHA-256. A ferramenta de "
+                      "gravação continua separada."));
             return;
         }
         if (op == "firmware_bundle_import") {
@@ -50,40 +50,43 @@
             lx_fw_review.clear();
             lx_fw_hash.clear();
             lx_fw_trust->value(0);
-            lx_message("Imagens importadas e verificadas. Revise a ferramenta e prepare uma nova "
-                       "prévia antes de gravar.");
+            lx_message(
+                bc_tr("Imagens importadas e verificadas. Revise a ferramenta e prepare uma nova "
+                      "prévia antes de gravar."));
             return;
         }
         auto *m = bc_get(data, "manifest");
         std::string summary =
-            std::string(bc_str(m, "name")) + " · " + bc_str(m, "version") +
-            "\nFamília: " + bc_str(m, "family") + "\nAlvo: " +
+            std::string(bc_str(m, "name")) + " · " + bc_str(m, "version") + bc_tr("\nFamília: ") +
+            bc_str(m, "family") + bc_tr("\nAlvo: ") +
             json_object_to_json_string_ext(bc_get(m, "target"), JSON_C_TO_STRING_PLAIN) + "\n";
         auto *a = bc_get(m, "images");
         for (size_t i = 0; i < json_object_array_length(a); i++) {
             auto *x = json_object_array_get_idx(a, i);
             summary += std::string(bc_str(x, "role")) + " · " +
-                       std::to_string((unsigned long long)bc_num(x, "bytes")) + " bytes\n";
+                       std::to_string((unsigned long long)bc_num(x, "bytes")) + bc_tr(" bytes\n");
         }
-        summary += "SHA-256 do pacote: ";
+        summary += bc_tr("SHA-256 do pacote: ");
         summary += bc_str(data, "sha256");
-        summary += "\n\nEscolha a pasta onde conservar as imagens. Nenhuma gravação no alvo será "
-                   "iniciada.";
-        if (fl_choice("%s", "Cancelar", "Importar imagens", nullptr, summary.c_str()) != 1)
+        summary +=
+            bc_tr("\n\nEscolha a pasta onde conservar as imagens. Nenhuma gravação no alvo será "
+                  "iniciada.");
+        if (fl_choice("%s", bc_tr("Cancelar"), bc_tr("Importar imagens"), nullptr,
+                      summary.c_str()) != 1)
             return;
         Fl_Native_File_Chooser chooser;
         chooser.type(Fl_Native_File_Chooser::BROWSE_DIRECTORY);
-        chooser.title("Escolha a pasta que receberá o novo diretório de firmware");
+        chooser.title(bc_tr("Escolha a pasta que receberá o novo diretório de firmware"));
         if (chooser.show() || !chooser.filename())
             return;
-        const char *name =
-            fl_input("Nome do novo diretório (ainda não deve existir):", "firmware-importado");
+        const char *name = fl_input(bc_tr("Nome do novo diretório (ainda não deve existir):"),
+                                    "firmware-importado");
         if (!name)
             return;
         std::string leaf = name;
         if (leaf.empty() || leaf == "." || leaf == ".." || leaf.size() > 120 ||
             leaf.find_first_of("/\\:") != std::string::npos) {
-            lx_message("Nome de diretório inválido.");
+            lx_message(bc_tr("Nome de diretório inválido."));
             return;
         }
         auto *v = json_object_new_object();
@@ -109,11 +112,11 @@
             set_status(e.text);
             return;
         }
-        Fl_Double_Window dialog(960, 740, "BPCB · Preparar teste");
+        Fl_Double_Window dialog(960, 740, bc_tr("BPCB · Preparar teste"));
         dialog.color(p.bg);
         dialog.begin();
-        auto *title =
-            label("1 Procedimento  ·  2 Comunicação  ·  3 Conexões  ·  4 Executar", 19, true);
+        auto *title = label(bc_tr("1 Procedimento  ·  2 Comunicação  ·  3 Conexões  ·  4 Executar"),
+                            19, true);
         rect(title, 24, 18, 912, 48);
         Fl_Text_Buffer text;
         auto *details = new Fl_Text_Display(24, 82, 912, 478);
@@ -124,9 +127,9 @@
         details->textcolor(p.text);
         std::string summary =
             std::string(bc_str(profile, "pcb")) + " · " + bc_str(profile, "revision") + "\n" +
-            bc_str(test, "title") + "\nModo: " +
-            (!strcmp(bc_str(test, "mode"), "simulation") ? "Simulação, sem acesso a hardware"
-                                                         : "Ensaio físico") +
+            bc_str(test, "title") + bc_tr("\nModo: ") +
+            (!strcmp(bc_str(test, "mode"), "simulation") ? bc_tr("Simulação, sem acesso a hardware")
+                                                         : bc_tr("Ensaio físico")) +
             "\n\n" + bc_str(test, "purpose") + "\n\n" + bc_str(rendered, "instructions") +
             "\n\nVALORES ESPERADOS\n" + bc_str(rendered, "expected");
         auto *wiring = bc_get(test, "wiring");
@@ -138,7 +141,7 @@
             }
             free(map);
         }
-        summary += "\n\nPARÂMETROS DESTA EXECUÇÃO\n";
+        summary += bc_tr("\n\nPARÂMETROS DESTA EXECUÇÃO\n");
         auto *effective_test = bc_test(effective, bc_str(test, "id"));
         auto *parameters = bc_get(effective_test, "parameters");
         for (size_t i = 0; i < json_object_array_length(parameters); i++) {
@@ -151,24 +154,25 @@
                                          json_object_is_type(value, json_type_double)
                                      ? number
                                      : json_object_get_string(value))
-                              : "não informado") +
+                              : bc_tr("não informado")) +
                        " " + bc_str(parameter, "unit") + "\n";
         }
         auto *definition = bc_get(test, "communication");
         if (!definition)
             definition = bc_get(profile, "communication");
-        summary += "\nCOMUNICAÇÃO\n";
+        summary += bc_tr("\nCOMUNICAÇÃO\n");
         auto describe = [&](const char *id, json_object *c) {
             summary += std::string(id) + ": " + bc_str(c, "adapter") + " · " + bc_str(c, "bus");
             if (*bc_str(c, "device"))
-                summary += " · porta " + std::string(bc_str(c, "device"));
+                summary += bc_tr(" · porta ") + std::string(bc_str(c, "device"));
             if (*bc_str(c, "serial"))
-                summary += " · série " + std::string(bc_str(c, "serial"));
+                summary += bc_tr(" · série ") + std::string(bc_str(c, "serial"));
             summary += "\n";
         };
         auto *c = bc_get(v, "communication");
         if (!definition)
-            summary += "Transporte definido pelo pacote. Siga as conexões do procedimento.\n";
+            summary +=
+                bc_tr("Transporte definido pelo pacote. Siga as conexões do procedimento.\n");
         else if (c && bc_num(c, "api") == 2) {
             auto *channels = bc_get(c, "channels");
             if (json_object_is_type(channels, json_type_object)) {
@@ -177,23 +181,24 @@
                 }
             }
         } else if (c && *bc_str(c, "adapter"))
-            describe("Canal único", c);
+            describe(bc_tr("Canal único"), c);
         else
-            summary += "Escolha o adaptador ou associe os canais antes de executar.\n";
-        summary += "\nHistórico de resultados: ";
-        summary += record_enabled->value() ? "ativado por você." : "desativado.";
+            summary += bc_tr("Escolha o adaptador ou associe os canais antes de executar.\n");
+        summary += bc_tr("\nHistórico de resultados: ");
+        summary += record_enabled->value() ? bc_tr("ativado por você.") : "desativado.";
         json_object_put(rendered);
         json_object_put(effective);
         json_object_put(v);
         text.text(summary.c_str());
-        auto *checked =
-            new Check(24, 578, 912, 32,
-                      "Conferi a revisão da PCB, os pinos, os níveis e as conexões desta execução");
+        auto *checked = new Check(
+            24, 578, 912, 32,
+            bc_tr("Conferi a revisão da PCB, os pinos, os níveis e as conexões desta execução"));
         checked->labelcolor(p.text);
         checked->labelsize(14);
-        auto *note = label("Configurar ou associar canais retorna à preparação. A conferência vale "
-                           "apenas para esta execução.",
-                           13);
+        auto *note =
+            label(bc_tr("Configurar ou associar canais retorna à preparação. A conferência vale "
+                        "apenas para esta execução."),
+                  13);
         rect(note, 24, 618, 912, 40);
         std::map<Fl_Widget *, std::function<void()>> actions;
         auto add = [&](int x, int width, const char *s, std::function<void()> fn) {
@@ -209,21 +214,21 @@
                 },
                 &actions);
         };
-        add(24, 196, "Selecionar adaptador…", [&] {
+        add(24, 196, bc_tr("Selecionar adaptador…"), [&] {
             dialog.hide();
             show_communication();
         });
-        add(232, 188, "Associar canais…", [&] {
+        add(232, 188, bc_tr("Associar canais…"), [&] {
             dialog.hide();
             show_lab(2);
         });
-        add(608, 140, "Cancelar", [&] {
+        add(608, 140, bc_tr("Cancelar"), [&] {
             dialog.hide();
         });
-        add(764, 172, "Executar teste", [&] {
+        add(764, 172, bc_tr("Executar teste"), [&] {
             bool physical = !strcmp(bc_str(test, "mode"), "hardware");
             if (physical && !checked->value()) {
-                note->copy_label("Confira as conexões desta execução antes de continuar.");
+                note->copy_label(bc_tr("Confira as conexões desta execução antes de continuar."));
                 return;
             }
             auto *current = values();
@@ -266,27 +271,28 @@
         auto *report = bc_get(record, "report"), *c = bc_get(report, "configuration");
         const char *status = bc_str(record, "status");
         std::string out =
-            std::string(!strcmp(status, "validated") ? "Validado pelo operador"
-                        : !strcmp(status, "failed")  ? "Reprovado"
-                                                     : "Ensaio parcial") +
-            "\n\nModelo/revisão: " + bc_str(record, "name") + "\nSistema: " + bc_str(record, "os") +
-            "\nDriver: " + bc_str(record, "driver") +
-            "\nVersão do BPCB: " + bc_str(record, "app_version") +
-            "\n\nAdaptador: " + bc_str(c, "adapter") + "\nBarramento: " + bc_str(c, "bus") +
-            "\nDispositivo: " + bc_str(c, "device") + "\nSérie: " + bc_str(c, "serial") +
-            "\nRoteiro: " + bc_str(report, "procedure") + "\n\n";
+            std::string(!strcmp(status, "validated") ? bc_tr("Validado pelo operador")
+                        : !strcmp(status, "failed")  ? bc_tr("Reprovado")
+                                                     : bc_tr("Ensaio parcial")) +
+            bc_tr("\n\nModelo/revisão: ") + bc_str(record, "name") + bc_tr("\nSistema: ") +
+            bc_str(record, "os") + bc_tr("\nDriver: ") + bc_str(record, "driver") +
+            bc_tr("\nVersão do BPCB: ") + bc_str(record, "app_version") + bc_tr("\n\nAdaptador: ") +
+            bc_str(c, "adapter") + bc_tr("\nBarramento: ") + bc_str(c, "bus") +
+            bc_tr("\nDispositivo: ") + bc_str(c, "device") + bc_tr("\nSérie: ") +
+            bc_str(c, "serial") + bc_tr("\nRoteiro: ") + bc_str(report, "procedure") + "\n\n";
         auto *a = bc_get(report, "assessment");
         if (json_object_is_type(a, json_type_array))
             for (size_t i = 0; i < json_object_array_length(a); i++) {
                 auto *r = json_object_array_get_idx(a, i);
                 const char *st = bc_str(r, "status");
-                out += std::string(!strcmp(st, "pass")   ? "✓ Conferido: "
-                                   : !strcmp(st, "fail") ? "× Reprovado: "
-                                                         : "○ Pendente: ") +
+                out += std::string(!strcmp(st, "pass")   ? bc_tr("✓ Conferido: ")
+                                   : !strcmp(st, "fail") ? bc_tr("× Reprovado: ")
+                                                         : bc_tr("○ Pendente: ")) +
                        bc_str(r, "label") + "\n";
             }
-        out += "\nEste registro documenta o ensaio informado pelo operador. Exportar preserva os "
-               "detalhes técnicos e as evidências.";
+        out += bc_tr(
+            "\nEste registro documenta o ensaio informado pelo operador. Exportar preserva os "
+            "detalhes técnicos e as evidências.");
         return out;
     }
 
@@ -299,14 +305,14 @@
             lx_message(e.text);
             return;
         }
-        Fl_Double_Window dialog(1020, 760, "BPCB · Compatibilidade registrada");
+        Fl_Double_Window dialog(1020, 760, bc_tr("BPCB · Compatibilidade registrada"));
         dialog.color(p.bg);
         dialog.begin();
-        auto *title = label("Compatibilidade por configuração, sistema e driver", 21, true);
+        auto *title = label(bc_tr("Compatibilidade por configuração, sistema e driver"), 21, true);
         rect(title, 24, 18, 972, 40);
         auto *note =
-            label("Registros do operador: sem ensaio / parcial / validado / reprovado. Não "
-                  "ativam o histórico nem autorizam transmissões.",
+            label(bc_tr("Registros do operador: sem ensaio / parcial / validado / reprovado. Não "
+                        "ativam o histórico nem autorizam transmissões."),
                   13);
         rect(note, 24, 64, 972, 46);
         auto *list = new Fl_Hold_Browser(24, 124, 370, 330);
@@ -321,28 +327,29 @@
         details->color(p.panel);
         details->textcolor(p.text);
         auto *model =
-            WorkbenchFrameEditor::input(24, 510, 310, "Modelo e revisão do adaptador", "");
-        auto *os = WorkbenchFrameEditor::input(354, 510, 310, "Sistema e versão",
+            WorkbenchFrameEditor::input(24, 510, 310, bc_tr("Modelo e revisão do adaptador"), "");
+        auto *os = WorkbenchFrameEditor::input(354, 510, 310, bc_tr("Sistema e versão"),
                                                lx_qual_os ? lx_qual_os->value() : "");
-        auto *driver = WorkbenchFrameEditor::input(684, 510, 312, "Driver e versão", "");
+        auto *driver = WorkbenchFrameEditor::input(684, 510, 312, bc_tr("Driver e versão"), "");
         auto *feedback =
-            label("Selecione um registro para conferir o roteiro e as evidências.", 13);
+            label(bc_tr("Selecione um registro para conferir o roteiro e as evidências."), 13);
         rect(feedback, 24, 560, 972, 58);
         auto refresh = [&] {
             list->clear();
             for (size_t i = 0; i < json_object_array_length(records); i++) {
                 auto *r = json_object_array_get_idx(records, i);
                 const char *s = bc_str(r, "status");
-                const char *state = !strcmp(s, "validated") ? "Validado"
-                                    : !strcmp(s, "failed")  ? "Reprovado"
-                                                            : "Parcial";
+                const char *state = !strcmp(s, "validated") ? bc_tr("Validado")
+                                    : !strcmp(s, "failed")  ? bc_tr("Reprovado")
+                                                            : bc_tr("Parcial");
                 std::string line = std::string(state) + " · " + bc_str(r, "name") + " · " +
                                    bc_str(bc_get(r, "report"), "procedure");
                 list->add(line.c_str());
             }
             if (!json_object_array_length(records))
-                text.text("Sem ensaio registrado. Faça uma qualificação e salve explicitamente seu "
-                          "resultado aqui.");
+                text.text(
+                    bc_tr("Sem ensaio registrado. Faça uma qualificação e salve explicitamente seu "
+                          "resultado aqui."));
         };
         std::function<void()> selection = [&] {
             int i = list->value() - 1;
@@ -373,8 +380,9 @@
             for (size_t i = 0; i < json_object_array_length(records); i++)
                 exists |=
                     !strcmp(bc_str(r, "id"), bc_str(json_object_array_get_idx(records, i), "id"));
-            if (exists && fl_choice("Substituir o registro anterior desta configuração e roteiro?",
-                                    "Cancelar", "Substituir", nullptr) != 1)
+            if (exists &&
+                fl_choice(bc_tr("Substituir o registro anterior desta configuração e roteiro?"),
+                          bc_tr("Cancelar"), bc_tr("Substituir"), nullptr) != 1)
                 return;
             if (bc_compatibility_save(root.c_str(), r, exists, &error) < 0) {
                 feedback->copy_label(error.text);
@@ -386,23 +394,25 @@
                 records = a;
                 refresh();
             }
-            feedback->copy_label("Compatibilidade salva explicitamente. Histórico de resultados "
-                                 "permanece na opção escolhida.");
+            feedback->copy_label(
+                bc_tr("Compatibilidade salva explicitamente. Histórico de resultados "
+                      "permanece na opção escolhida."));
         };
-        add(24, 636, 300, "Registrar qualificação atual", [&] {
+        add(24, 636, 300, bc_tr("Registrar qualificação atual"), [&] {
             bc_error error = {{0}};
             auto *r = lx_last_result ? bc_compatibility_record(lx_last_result, model->value(),
                                                                os->value(), driver->value(), &error)
                                      : nullptr;
             if (!r) {
-                feedback->copy_label(
-                    *error.text ? error.text : "Avalie primeiro a qualificação no laboratório.");
+                feedback->copy_label(*error.text
+                                         ? error.text
+                                         : bc_tr("Avalie primeiro a qualificação no laboratório."));
                 return;
             }
             save(r);
             json_object_put(r);
         });
-        add(340, 636, 210, "Conferir seleção atual", [&] {
+        add(340, 636, 210, bc_tr("Conferir seleção atual"), [&] {
             bc_error error = {{0}};
             auto *c =
                 communication_applied ? bc_clone(communication_applied) : communication_draft();
@@ -414,12 +424,13 @@
             else {
                 const char *status = bc_str(r, "status");
                 std::string summary =
-                    std::string(
-                        !strcmp(status, "untested") ? "Sem ensaio nesta configuração/sistema/driver"
-                        : !strcmp(status, "validated") ? "Compatibilidade validada pelo operador"
-                        : !strcmp(status, "failed")
-                            ? "Há ensaio reprovado nesta seleção"
-                            : "Compatibilidade parcial ou versão do BPCB alterada") +
+                    std::string(!strcmp(status, "untested")
+                                    ? bc_tr("Sem ensaio nesta configuração/sistema/driver")
+                                : !strcmp(status, "validated")
+                                    ? bc_tr("Compatibilidade validada pelo operador")
+                                : !strcmp(status, "failed")
+                                    ? bc_tr("Há ensaio reprovado nesta seleção")
+                                    : bc_tr("Compatibilidade parcial ou versão do BPCB alterada")) +
                     "\n\n" + bc_str(r, "scope");
                 auto *matches = bc_get(r, "records");
                 for (size_t i = 0; i < json_object_array_length(matches); i++)
@@ -429,8 +440,9 @@
             }
             json_object_put(r);
         });
-        add(566, 636, 196, "Importar registro…", [&] {
-            auto path = choose_file("Importar registro do operador", "JSON\t*.json", false, "");
+        add(566, 636, 196, bc_tr("Importar registro…"), [&] {
+            auto path =
+                choose_file(bc_tr("Importar registro do operador"), "JSON\t*.json", false, "");
             if (path.empty())
                 return;
             bc_error error = {{0}};
@@ -445,13 +457,13 @@
             json_object_put(a);
             json_object_put(r);
         });
-        add(778, 636, 218, "Exportar selecionado…", [&] {
+        add(778, 636, 218, bc_tr("Exportar selecionado…"), [&] {
             int i = list->value() - 1;
             if (i < 0 || (size_t)i >= json_object_array_length(records)) {
-                feedback->copy_label("Selecione um registro.");
+                feedback->copy_label(bc_tr("Selecione um registro."));
                 return;
             }
-            auto path = choose_file("Exportar compatibilidade", "JSON\t*.json", true,
+            auto path = choose_file(bc_tr("Exportar compatibilidade"), "JSON\t*.json", true,
                                     "compatibilidade.json");
             if (path.empty())
                 return;
@@ -459,9 +471,9 @@
             feedback->copy_label(bc_export_json(json_object_array_get_idx(records, (size_t)i),
                                                 path.c_str(), &error) < 0
                                      ? error.text
-                                     : "Registro exportado.");
+                                     : bc_tr("Registro exportado."));
         });
-        add(836, 704, 160, "Fechar", [&] {
+        add(836, 704, 160, bc_tr("Fechar"), [&] {
             dialog.hide();
         });
         dialog.end();

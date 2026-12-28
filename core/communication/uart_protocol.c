@@ -319,13 +319,13 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
             if (nr >= 3 && needed == 3) {
                 if (rx[0] != tx[0] ||
                     (rx[1] != (uint8_t)function && rx[1] != (uint8_t)(function | 0x80u))) {
-                    text(r, "message", "Endereço/função Modbus divergente.");
+                    text(r, "message", bc_tr("Endereço/função Modbus divergente."));
                     done = 1;
                     continue;
                 }
                 needed = (rx[1] & 0x80) ? 5 : (function <= 4 ? 5u + rx[2] : 8u);
                 if (needed > (size_t)maximum || needed > 256) {
-                    text(r, "message", "Comprimento Modbus inválido.");
+                    text(r, "message", bc_tr("Comprimento Modbus inválido."));
                     done = 1;
                     continue;
                 }
@@ -343,9 +343,9 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
                     matched = !memcmp(rx, tx, 6);
                 if (rx[1] & 0x80) {
                     json_object_object_add(r, "exception", json_object_new_int(rx[2]));
-                    text(r, "message", "Exceção Modbus recebida.");
+                    text(r, "message", bc_tr("Exceção Modbus recebida."));
                 } else if (expected != observed)
-                    text(r, "message", "CRC Modbus inválido.");
+                    text(r, "message", bc_tr("CRC Modbus inválido."));
             }
         } else if (!strcmp(proto, "length")) {
             if (nr == needed) {
@@ -379,7 +379,7 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
                     char header[96];
                     size_t n = i - line_start;
                     if (n >= sizeof header) {
-                        text(r, "message", "Cabeçalho +IPD longo.");
+                        text(r, "message", bc_tr("Cabeçalho +IPD longo."));
                         done = 1;
                         break;
                     }
@@ -399,7 +399,7 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
                     if (!numeric_header || commas > 1 || !last || last[1] < '0' || last[1] > '9' ||
                         !after || *after || payload > (unsigned long)maximum ||
                         strchr(header, '"')) {
-                        text(r, "message", "Formato +IPD não suportado/ambíguo.");
+                        text(r, "message", bc_tr("Formato +IPD não suportado/ambíguo."));
                         done = 1;
                         break;
                     }
@@ -419,12 +419,12 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
                     line[n] = 0;
                     line_start = i + 1;
                     if (memchr(line, 0, n)) {
-                        text(r, "message", "NUL em resposta AT textual.");
+                        text(r, "message", bc_tr("NUL em resposta AT textual."));
                         done = 1;
                         break;
                     }
                     if (json_object_array_length(lines) + json_object_array_length(events) >= 128) {
-                        text(r, "message", "Excesso de linhas AT.");
+                        text(r, "message", bc_tr("Excesso de linhas AT."));
                         done = 1;
                         break;
                     }
@@ -470,9 +470,9 @@ json_object *bc_uart_protocol_execute(json_object *op, bc_lab_io *io, bc_error *
         }
     }
     if (!done && !timed_out)
-        text(r, "message", "Resposta excedeu o limite de bytes ou ficou incompleta.");
+        text(r, "message", bc_tr("Resposta excedeu o limite de bytes ou ficou incompleta."));
     if (timed_out)
-        text(r, "message", "Tempo de resposta esgotado.");
+        text(r, "message", bc_tr("Tempo de resposta esgotado."));
     char *sent = bc_comm_format_bytes(tx, nt, 1), *received = bc_comm_format_bytes(rx, nr, 1);
     text(r, "transmitted", sent);
     text(r, "received", received);

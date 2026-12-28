@@ -238,7 +238,7 @@ json_object *bc_external_process(json_object *args, int seconds, int (*cancel)(v
     free(argv);
     if (!ok) {
         if (!e->text[0])
-            bc_fail(e, "Iniciar ferramenta externa: %s", error ? error->message : "falha");
+            bc_fail(e, "Iniciar ferramenta externa: %s", error ? error->message : bc_tr("falha"));
         g_clear_error(&error);
         if (cwd) {
             rmdir(cwd);
@@ -261,11 +261,10 @@ json_object *bc_external_process(json_object *args, int seconds, int (*cancel)(v
     }
     while (!failed && (!done || !eof[0] || !eof[1])) {
         if ((cancel && cancel(ctx)) || bc_comm_now() > deadline) {
-            bc_fail(
-                e,
-                cancel && cancel(ctx)
-                    ? "Ferramenta externa cancelada; estado físico não confirmado."
-                    : "Ferramenta externa excedeu o tempo limite; estado físico não confirmado.");
+            bc_fail(e, cancel && cancel(ctx)
+                           ? bc_tr("Ferramenta externa cancelada; estado físico não confirmado.")
+                           : bc_tr("Ferramenta externa excedeu o tempo limite; estado físico não "
+                                   "confirmado."));
             failed = 1;
             break;
         }

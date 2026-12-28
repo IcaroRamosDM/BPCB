@@ -129,13 +129,14 @@ int bc_comm_hid_list(json_object *list, int (*cancel)(void *), void *context, bc
         snprintf(device, sizeof device, "/dev/%.240s", item->d_name);
         char label[1024];
         snprintf(label, sizeof label, "%.350s · %s%s%.350s", *name ? name : a, device,
-                 *serial ? " · série " : "", serial);
+                 *serial ? bc_tr(" · série ") : "", serial);
         if (!strcmp(a, "ch347"))
             snprintf(label, sizeof label, "CH347T M2 HID %s · %s%s%.350s",
-                     interface == 0 ? "UART1" : "I²C/SPI", device, *serial ? " · série " : "",
-                     serial);
+                     interface == 0 ? "UART1" : "I²C/SPI", device,
+                     *serial ? bc_tr(" · série ") : "", serial);
         bc_comm_device(list, a, device, serial, label,
-                       access(device, R_OK | W_OK) ? "Sem permissão HID" : "HID acessível");
+                       access(device, R_OK | W_OK) ? bc_tr("Sem permissão HID")
+                                                   : bc_tr("HID acessível"));
         ch347_item(list, a, interface);
     }
     closedir(d);
@@ -146,7 +147,7 @@ int bc_comm_hid_list(json_object *list, int (*cancel)(void *), void *context, bc
     HDEVINFO devices =
         SetupDiGetClassDevsW(&guid, NULL, NULL, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (devices == INVALID_HANDLE_VALUE)
-        return hid_fail(e, "enumerar");
+        return hid_fail(e, bc_tr("enumerar"));
     SP_DEVICE_INTERFACE_DATA item = {0};
     item.cbSize = sizeof item;
     for (DWORD i = 0; SetupDiEnumDeviceInterfaces(devices, NULL, &guid, i, &item); i++) {
@@ -183,12 +184,12 @@ int bc_comm_hid_list(json_object *list, int (*cancel)(void *), void *context, bc
                     int interface = !strcmp(a, "ch347") ? interface_number(path) : -1;
                     if (ok && (strcmp(a, "ch347") || interface == 0 || interface == 1)) {
                         snprintf(label, sizeof label, "%.1000s%s%.1000s", *product ? product : a,
-                                 *serial ? " · série " : "", serial);
+                                 *serial ? bc_tr(" · série ") : "", serial);
                         if (!strcmp(a, "ch347"))
                             snprintf(label, sizeof label, "CH347T M2 HID %s%s%.1000s",
                                      interface == 0 ? "UART1" : "I²C/SPI",
-                                     *serial ? " · série " : "", serial);
-                        bc_comm_device(list, a, path, serial, label, "HID detectado");
+                                     *serial ? bc_tr(" · série ") : "", serial);
+                        bc_comm_device(list, a, path, serial, label, bc_tr("HID detectado"));
                         ch347_item(list, a, interface);
                     }
                 }
@@ -221,7 +222,7 @@ static int hid_transfer(hid_io *h, void *data, size_t n, unsigned timeout, int o
     OVERLAPPED operation = {0};
     operation.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!operation.hEvent)
-        return hid_fail(e, "criar evento");
+        return hid_fail(e, bc_tr("criar evento"));
     DWORD actual = 0;
     BOOL ok = output ? WriteFile(h->handle, data, (DWORD)n, &actual, &operation)
                      : ReadFile(h->handle, data, (DWORD)n, &actual, &operation);
@@ -248,7 +249,7 @@ static int hid_transfer(hid_io *h, void *data, size_t n, unsigned timeout, int o
     }
     CloseHandle(operation.hEvent);
     if (!ok)
-        return hid_fail(e, output ? "escrever" : "ler");
+        return hid_fail(e, output ? bc_tr("escrever") : bc_tr("ler"));
     return (int)actual;
 }
 #else
@@ -267,10 +268,10 @@ static int hid_wait(hid_io *h, int output, unsigned timeout, bc_error *e) {
         if (rc < 0 && errno == EINTR)
             continue;
         if (rc < 0)
-            return hid_fail(e, "aguardar");
+            return hid_fail(e, bc_tr("aguardar"));
         if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) {
             errno = ENODEV;
-            return hid_fail(e, "dispositivo desconectado");
+            return hid_fail(e, bc_tr("dispositivo desconectado"));
         }
         if (rc)
             return 0;
@@ -298,7 +299,7 @@ static int ch347_write(hid_io *h, const uint8_t *data, size_t n, bc_error *e) {
             return -1;
         int rc = (int)write(h->fd, packet, sizeof packet);
         if (rc < 0)
-            return hid_fail(e, "escrever CH347 HID");
+            return hid_fail(e, bc_tr("escrever CH347 HID"));
 #endif
         if (rc != (int)sizeof packet) {
             errno = EIO;
@@ -326,7 +327,7 @@ static int ch347_read(hid_io *h, uint8_t *data, size_t n, bc_error *e) {
             return -1;
         int rc = (int)read(h->fd, packet, 512);
         if (rc < 0)
-            return hid_fail(e, "ler CH347 HID");
+            return hid_fail(e, bc_tr("ler CH347 HID"));
 #endif
         if (rc < 0)
             return -1;
@@ -368,7 +369,7 @@ static int hid_write(void *context, const uint8_t *data, size_t n, unsigned time
         return -1;
     ssize_t rc = write(h->fd, buffer, n + offset);
     if (rc < 0)
-        return hid_fail(e, "escrever");
+        return hid_fail(e, bc_tr("escrever"));
     return rc == (ssize_t)(n + offset) ? (int)n : 0;
 #endif
 }
@@ -421,7 +422,7 @@ static int hid_read(void *context, uint8_t *data, size_t n, unsigned timeout, bc
         return -1;
     int rc = (int)read(h->fd, buffer, sizeof buffer);
     if (rc < 0)
-        return hid_fail(e, "ler");
+        return hid_fail(e, bc_tr("ler"));
 #endif
     if (rc < 0)
         return -1;
@@ -477,9 +478,9 @@ int bc_comm_hid_open(bc_comm *s, bc_error *e) {
     if (found != 1) {
         json_object_put(list);
         errno = found ? EEXIST : ENODEV;
-        return bc_fail(e, found
-                              ? "Mais de um HID corresponde à seleção. Escolha o dispositivo exato."
-                              : "O adaptador HID selecionado está ausente.");
+        return bc_fail(
+            e, found ? bc_tr("Mais de um HID corresponde à seleção. Escolha o dispositivo exato.")
+                     : bc_tr("O adaptador HID selecionado está ausente."));
     }
     hid_io *h = calloc(1, sizeof *h);
     if (!h) {
@@ -499,7 +500,7 @@ int bc_comm_hid_open(bc_comm *s, bc_error *e) {
 #ifndef _WIN32
     h->fd = open(bc_str(selected, "device"), O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
     if (h->fd < 0) {
-        hid_fail(e, "abrir");
+        hid_fail(e, bc_tr("abrir"));
         goto fail;
     }
     struct hidraw_devinfo attributes = {0};
@@ -514,7 +515,7 @@ int bc_comm_hid_open(bc_comm *s, bc_error *e) {
         char physical[512] = {0};
         unsigned iface = 255;
         if (ioctl(h->fd, HIDIOCGRAWPHYS(sizeof physical), physical) < 0) {
-            hid_fail(e, "identificar interface HID");
+            hid_fail(e, bc_tr("identificar interface HID"));
             goto fail;
         }
         physical[sizeof physical - 1] = 0;
@@ -535,7 +536,7 @@ int bc_comm_hid_open(bc_comm *s, bc_error *e) {
     h->handle = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING,
                             FILE_FLAG_OVERLAPPED, NULL);
     if (h->handle == INVALID_HANDLE_VALUE) {
-        hid_fail(e, "abrir");
+        hid_fail(e, bc_tr("abrir"));
         goto fail;
     }
     HIDD_ATTRIBUTES attributes = {0};
@@ -554,7 +555,7 @@ int bc_comm_hid_open(bc_comm *s, bc_error *e) {
     PHIDP_PREPARSED_DATA parsed = NULL;
     HIDP_CAPS caps = {0};
     if (!HidD_GetPreparsedData(h->handle, &parsed)) {
-        hid_fail(e, "descritor");
+        hid_fail(e, bc_tr("descritor"));
         goto fail;
     }
     NTSTATUS rc = HidP_GetCaps(parsed, &caps);

@@ -249,7 +249,7 @@
         example_mask->add("FF FF|FF FE|00 00|null");
         review_language = new Choice();
         review_language->add("PT-BR|EN|ES");
-        review_language->value(0);
+        review_language->value(static_cast<int>(bc_language_current()));
         for (auto *choice : {example_mask, review_language})
             choice->callback(
                 [](Fl_Widget *, void *ctx) {
@@ -259,7 +259,7 @@
         review_view = display(review_text);
         review_view->textfont(FL_COURIER);
         review_view->box(input_box);
-        review_close = new Button("Fechar", 1);
+        review_close = new Button(bc_tr("Fechar"), 1);
         review_close->callback(
             [](Fl_Widget *, void *ctx) {
                 static_cast<App *>(ctx)->review_dialog->on_close();

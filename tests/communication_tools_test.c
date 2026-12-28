@@ -74,6 +74,7 @@ static void profiles(void) {
                            "ttyUSB0\",\"connections_checked\":true,\"allow_kernel_detach\":true}");
     CHECK(bc_comm_profile_save(root, "Bancada IoT", c, 0, &e) == 0);
     CHECK(bc_comm_profile_save(root, "Bancada IoT", c, 0, &e) < 0);
+    CHECK(bc_comm_profile_create(root, "Bancada IoT", c, &e) == BC_PROFILE_EXISTS);
     CHECK(bc_comm_profile_save(root, "Bancada IoT", c, 1, &e) == 0);
     a = bc_comm_profiles(root, &e);
     CHECK(a && json_object_array_length(a) == 1);

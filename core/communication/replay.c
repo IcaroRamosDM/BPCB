@@ -59,7 +59,7 @@ int bc_replay_validate(json_object *spec, bc_error *e) {
 json_object *bc_replay_from_capture(json_object *capture, bc_error *e) {
     json_object *spec = json_object_new_object(), *rows = json_object_new_array();
     json_object_object_add(spec, "schema", json_object_new_int(1));
-    text(spec, "name", "Captura importada explicitamente");
+    text(spec, "name", bc_tr("Captura importada explicitamente"));
     json_object_object_add(spec, "exchanges", rows);
     json_object *trace = bc_get(capture, "trace");
     if (json_object_is_type(trace, json_type_array)) {
@@ -236,7 +236,8 @@ static json_object *replay_tx(void *ctx, json_object *op, bc_error *e) {
     if (!strcmp(fault, "nack") || !strcmp(fault, "disconnect")) {
         r->broken = 1;
         errno = !strcmp(fault, "nack") ? ENXIO : EIO;
-        bc_fail(e, !strcmp(fault, "nack") ? "NACK simulado." : "Desconexão simulada.");
+        bc_fail(e,
+                !strcmp(fault, "nack") ? bc_tr("NACK simulado.") : bc_tr("Desconexão simulada."));
         return NULL;
     }
     size_t received = 0;
@@ -293,7 +294,7 @@ static json_object *replay_tx(void *ctx, json_object *op, bc_error *e) {
                               : (size_t)bc_num(op, "read");
         if (received != required) {
             json_object_object_add(result, "matched", json_object_new_boolean(0));
-            text(result, "message", "Resposta reproduzida com comprimento incorreto.");
+            text(result, "message", bc_tr("Resposta reproduzida com comprimento incorreto."));
         } else if (bc_get(op, "expect"))
             bc_check_response(result, op, !strcmp(bus, "jtag"));
     }
@@ -414,7 +415,7 @@ json_object *bc_replay_execute(json_object *spec, json_object *operation, json_o
     if (!execution.text[0] && state.cursor != json_object_array_length(bc_get(spec, "exchanges"))) {
         ok = 0;
         snprintf(execution.text, sizeof execution.text,
-                 "Restam transações não consumidas na captura.");
+                 bc_tr("Restam transações não consumidas na captura."));
     }
     int inconclusive =
         !execution.text[0] && !strcmp(bc_str(bc_get(r, "byte_check"), "verdict"), "none");

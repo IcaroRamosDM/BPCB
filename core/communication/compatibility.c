@@ -166,8 +166,9 @@ json_object *bc_compatibility_match(json_object *a, json_object *config, const c
     json_object *r = json_object_new_object(), *matches = json_object_new_array();
     text(r, "status", "untested");
     text(r, "scope",
-         "Compatibilidade registrada pelo operador para a seleção, sistema, driver e roteiro. Não "
-         "concede autorização nem certifica outros alvos.");
+         bc_tr("Compatibilidade registrada pelo operador para a seleção, sistema, driver e "
+               "roteiro. Não "
+               "concede autorização nem certifica outros alvos."));
     json_object_object_add(r, "records", matches);
     for (size_t i = 0; i < json_object_array_length(a); i++) {
         json_object *record = json_object_array_get_idx(a, i);

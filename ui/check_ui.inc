@@ -278,6 +278,24 @@
             throw std::runtime_error("Execute tests/ui_test.sh");
         fs::create_directories(dir);
         wait_job();
+        if (!language->visible() || language->value() != static_cast<int>(bc_language_current()))
+            throw std::runtime_error("Idioma ativo não corresponde ao seletor");
+        const int width = win.w(), height = win.h();
+        win.resize(win.x(), win.y(), 640, 520);
+        layout();
+        if (language->x() < help_button->x() + help_button->w() ||
+            language->x() + language->w() >= install->x())
+            throw std::runtime_error("O seletor de idioma sobrepõe outro controle");
+        qa_capture(&win, fs::path(dir) / "idioma-compacto.png");
+        win.resize(win.x(), win.y(), width, height);
+        layout();
+        help_button->do_callback();
+        if (!help_dialog->shown() || help_body.length() < 100)
+            throw std::runtime_error("Ajuda indisponível");
+        qa_capture(help_dialog, fs::path(dir) / "ajuda.png");
+        help_dialog->on_close();
+        if (help_dialog->shown())
+            throw std::runtime_error("A ajuda permaneceu aberta");
         if (dark)
             toggle_theme();
         if (json_object_array_length(boards) || open_board->active_r())
@@ -346,9 +364,9 @@
             current_record = previous_record;
             if (session_active || session_waiting || session_success || session_index != 1 ||
                 session_summary.size() != 1 ||
-                (scenario == 2 &&
-                 session_summary.front().find("inconclusiva") == std::string::npos) ||
-                strcmp(bc_str(json_object_array_get_idx(steps, 1), "summary"), "Pendente"))
+                (scenario == 2 && session_summary.front().find(bc_tr("Comparação inconclusiva")) ==
+                                      std::string::npos) ||
+                strcmp(bc_str(json_object_array_get_idx(steps, 1), "summary"), bc_tr("Pendente")))
                 throw std::runtime_error("Sessão avançou sem resultado válido");
         }
         json_object_put(finished);

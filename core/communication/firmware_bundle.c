@@ -406,7 +406,7 @@ static char *temporary(bc_error *e) {
     GError *g = NULL;
     char *p = g_dir_make_tmp("bpcb-firmware-XXXXXX", &g);
     if (!p) {
-        bc_fail(e, "Criar área temporária: %s", g ? g->message : "erro");
+        bc_fail(e, "Criar área temporária: %s", g ? g->message : bc_tr("erro"));
         g_clear_error(&g);
     }
     return p;
@@ -428,7 +428,8 @@ json_object *bc_firmware_bundle_inspect(const char *path, bc_error *e) {
         text(r, "sha256", digest);
         json_object_object_add(r, "manifest", bc_clone(m));
         text(r, "scope",
-             "Imagens e manifesto verificados; ferramenta e gravação exigem revisão posterior.");
+             bc_tr("Imagens e manifesto verificados; ferramenta e gravação exigem revisão "
+                   "posterior."));
         clear_owned(temp, m);
     } else
         rmdir(temp);

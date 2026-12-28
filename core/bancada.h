@@ -2,10 +2,11 @@
 #include <json-c/json.h>
 #include <stddef.h>
 #include "windows_compat.h"
+#include "language.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define BC_VERSION "0.16.4"
+#define BC_VERSION "0.17.0"
 #define BC_API 2
 
 typedef struct {

@@ -24,15 +24,14 @@ int main(void) {
                 *config = bc_get(q, "communication");
     if (strcmp(bc_str(q, "mode"), "hardware") || !d || bc_comm_declaration(d, &e) < 0 ||
         !operations || !config) {
-        worker_event(
-            "error",
-            *e.text ? e.text
-                    : "Rotina exige declaração e operações de comunicação API 1 em modo hardware.");
+        worker_event("error", *e.text ? e.text
+                                      : bc_tr("Rotina exige declaração e operações de comunicação "
+                                              "API 1 em modo hardware."));
         goto done;
     }
     if (bc_num(config, "api") != 2 &&
         !json_object_get_boolean(bc_get(config, "connections_checked"))) {
-        worker_event("error", "Conexões não conferidas.");
+        worker_event("error", bc_tr("Conexões não conferidas."));
         goto done;
     }
     json_object *profile = json_object_new_object();
@@ -47,7 +46,7 @@ int main(void) {
     config = resolved;
     lock = open(bc_bench_lock_path(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB) < 0) {
-        worker_event("error", "Outra operação está usando a bancada.");
+        worker_event("error", bc_tr("Outra operação está usando a bancada."));
         goto done;
     }
     session = bc_lab_new(config, d, cancelled, NULL, &e);
@@ -66,7 +65,7 @@ int main(void) {
         json_object_object_add(connected, "type", json_object_new_string("status"));
         json_object_object_add(
             connected, "message",
-            json_object_new_string("Canal selecionado; identidade efetiva registrada."));
+            json_object_new_string(bc_tr("Canal selecionado; identidade efetiva registrada.")));
         json_object_object_add(connected, "transport", bc_clone(bc_get(result, "transport")));
         puts(json_object_to_json_string_ext(connected, JSON_C_TO_STRING_PLAIN));
         fflush(stdout);
@@ -80,10 +79,11 @@ int main(void) {
             json_object_object_add(ev, "label",
                                    json_object_new_string(*bc_str(operation, "label")
                                                               ? bc_str(operation, "label")
-                                                              : "Componente/protocolo"));
+                                                              : bc_tr("Componente/protocolo")));
             json_object_object_add(ev, "value", bc_clone(bc_get(result, "value")));
             json_object_object_add(ev, "unit", json_object_new_string(bc_str(result, "unit")));
-            json_object_object_add(ev, "source", json_object_new_string("Comunicação da PCB"));
+            json_object_object_add(ev, "source",
+                                   json_object_new_string(bc_tr("Comunicação da PCB")));
             json_object_object_add(ev, "acquisition", bc_clone(result));
             json_object_object_add(
                 ev, "communication_valid",
@@ -94,14 +94,14 @@ int main(void) {
             int matched = json_object_get_boolean(bc_get(result, "matched"));
             json_object_put(result);
             if (!matched) {
-                worker_event("error", "Componente/protocolo não atendeu ao critério.");
+                worker_event("error", bc_tr("Componente/protocolo não atendeu ao critério."));
                 goto done;
             }
             continue;
         }
         char message[15000];
-        snprintf(message, sizeof message, "%s · recebido: %s",
-                 *bc_str(operation, "label") ? bc_str(operation, "label") : "Transferência",
+        snprintf(message, sizeof message, bc_tr("%s · recebido: %s"),
+                 *bc_str(operation, "label") ? bc_str(operation, "label") : bc_tr("Transferência"),
                  bc_str(result, "received"));
         worker_event("status", message);
         if (bc_get(result, "matched")) {
@@ -110,8 +110,9 @@ int main(void) {
                 bc_byte_measurement(result, bc_str(operation, "label"), i + 1);
             if (!measurement) {
                 json_object_put(result);
-                worker_event("error",
-                             "Não foi possível registrar o critério. Sequência interrompida.");
+                worker_event(
+                    "error",
+                    bc_tr("Não foi possível registrar o critério. Sequência interrompida."));
                 goto done;
             }
             int incomplete = !strcmp(bc_str(measurement, "verdict"), "none");
@@ -122,19 +123,21 @@ int main(void) {
                 json_object_put(result);
                 worker_event(
                     "error",
-                    incomplete ? "Comparação inconclusiva. Sequência interrompida."
-                               : "Resposta difere do critério declarado. Sequência interrompida.");
+                    incomplete
+                        ? bc_tr("Comparação inconclusiva. Sequência interrompida.")
+                        : bc_tr("Resposta difere do critério declarado. Sequência interrompida."));
                 goto done;
             }
         } else
             worker_measure(*bc_str(operation, "label") ? bc_str(operation, "label")
-                                                       : "Bytes recebidos",
+                                                       : bc_tr("Bytes recebidos"),
                            bc_num(result, "bytes_read"), "bytes",
-                           "Adaptador selecionado; não há critério de aprovação declarado");
+                           bc_tr("Adaptador selecionado; não há critério de aprovação declarado"));
         json_object_put(result);
     }
-    worker_event("done", "Sequência de comunicação concluída. O resultado se limita aos comandos e "
-                         "critérios declarados.");
+    worker_event("done",
+                 bc_tr("Sequência de comunicação concluída. O resultado se limita aos comandos e "
+                       "critérios declarados."));
     rc = 0;
 done:
     bc_lab_free(session);

@@ -10,14 +10,14 @@
     bool document_fit = true;
 
     void make_document() {
-        document = new Dialog(1100, 760, "BPCB · Documentação");
-        document_info = label("Carregando documento…", 15, true);
-        document_prev = new Button("← Página");
-        document_next = new Button("Página →");
-        document_zoom_out = new Button("− Zoom");
-        document_zoom_in = new Button("+ Zoom");
-        document_fit_button = new Button("Enquadrar");
-        document_close = new Button("Fechar");
+        document = new Dialog(1100, 760, bc_tr("BPCB · Documentação"));
+        document_info = label(bc_tr("Carregando documento…"), 15, true);
+        document_prev = new Button(bc_tr("← Página"));
+        document_next = new Button(bc_tr("Página →"));
+        document_zoom_out = new Button(bc_tr("− Zoom"));
+        document_zoom_in = new Button(bc_tr("+ Zoom"));
+        document_fit_button = new Button(bc_tr("Enquadrar"));
+        document_close = new Button(bc_tr("Fechar"));
         document_scroll = new Fl_Scroll(16, 70, 1068, 674);
         document_scroll->type(Fl_Scroll::BOTH);
         document_scroll->box(FL_FLAT_BOX);
@@ -122,7 +122,7 @@
                                json_object_new_double(document_fit ? 0 : document_scale));
         json_object_object_add(options, "width", json_object_new_int(document_scroll->w() - 22));
         json_object_object_add(options, "height", json_object_new_int(document_scroll->h() - 22));
-        document_info->copy_label("Renderizando página…");
+        document_info->copy_label(bc_tr("Renderizando página…"));
         for (auto *b : {document_prev, document_next, document_zoom_in, document_zoom_out,
                         document_fit_button})
             b->deactivate();
@@ -137,7 +137,7 @@
         }
         auto image = std::make_unique<Fl_PNG_Image>(bc_str(result, "path"));
         if (image->fail()) {
-            document_info->copy_label("Não foi possível mostrar a página.");
+            document_info->copy_label(bc_tr("Não foi possível mostrar a página."));
             return;
         }
         document_scale = bc_num(result, "scale");
@@ -161,5 +161,5 @@
         if (document_page + 1 >= document_pages)
             document_next->deactivate();
         document_scroll->redraw();
-        set_status("Documento aberto no BPCB.");
+        set_status(bc_tr("Documento aberto no BPCB."));
     }

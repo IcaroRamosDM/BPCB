@@ -93,8 +93,8 @@ public:
     HelpButton(const std::string &name, const std::string &info)
         : Fl_Button(0, 0, 24, 24), title(name), text(info) {
         if (text.empty())
-            text = "Parâmetro usado na configuração e na previsão deste teste. Consulte as "
-                   "orientações do pacote.";
+            text = bc_tr("Parâmetro usado na configuração e na previsão deste teste. Consulte as "
+                         "orientações do pacote.");
         auto *parent = container;
         tip.hint = true;
         tip.set_tooltip_window();
@@ -160,7 +160,7 @@ public:
         popup.set_override();
         popup.set_modal();
         popup.begin();
-        title = ::label("Escolher uma pasta", 14, true);
+        title = ::label(bc_tr("Escolher uma pasta"), 14, true);
         title->resize(16, 10, 428, 28);
         list = new Fl_Hold_Browser(10, 46, 440, 264);
         list->box(FL_NO_BOX);
@@ -439,7 +439,7 @@ public:
             auto end = text.find("\n\n", at);
             std::string block = text.substr(at, end == std::string::npos ? end : end - at);
             auto nl = block.find('\n');
-            std::string title = nl == std::string::npos ? "Orientação" : block.substr(0, nl);
+            std::string title = nl == std::string::npos ? bc_tr("Orientação") : block.substr(0, nl);
             std::string content = nl == std::string::npos ? block : block.substr(nl + 1);
             auto *bg = card();
             auto *num = new StepNumber(std::to_string(index++).c_str());

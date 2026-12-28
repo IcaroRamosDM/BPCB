@@ -61,8 +61,8 @@ static void info(libusb_device *dev, struct libusb_device_descriptor *d, char ke
         if (d->iProduct)
             libusb_get_string_descriptor_ascii(h, d->iProduct, product, 255);
         if (*product)
-            snprintf(label, 512, "%.200s · %s%s%.160s", product, key, *serial ? " · série " : "",
-                     serial);
+            snprintf(label, 512, "%.200s · %s%s%.160s", product, key,
+                     *serial ? bc_tr(" · série ") : "", serial);
         libusb_close(h);
     }
 }
@@ -93,10 +93,10 @@ int bc_comm_usb_list(json_object *list, int (*cancel)(void *), void *ctx, bc_err
         bc_comm_device(list, adapter(d.idVendor, d.idProduct), key, serial, label,
                        !strcmp(adapter(d.idVendor, d.idProduct), "ch347") &&
                                d.idProduct != 0x55db && d.idProduct != 0x55dd
-                           ? "CH347T: M0 UART ou M2 HID; escolha a interface correspondente"
-                       : access == 0                   ? "USB acessível"
-                       : access == LIBUSB_ERROR_ACCESS ? "Sem permissão/driver compatível"
-                                                       : "Falha de abertura USB");
+                           ? bc_tr("CH347T: M0 UART ou M2 HID; escolha a interface correspondente")
+                       : access == 0                   ? bc_tr("USB acessível")
+                       : access == LIBUSB_ERROR_ACCESS ? bc_tr("Sem permissão/driver compatível")
+                                                       : bc_tr("Falha de abertura USB"));
         if (!strcmp(adapter(d.idVendor, d.idProduct), "ch347")) {
             json_object *item = json_object_array_get_idx(list, json_object_array_length(list) - 1);
             json_object_object_add(
@@ -254,10 +254,10 @@ int bc_comm_usb_open(bc_comm *s, int probe, bc_error *e) {
         if (candidate)
             libusb_unref_device(candidate);
         errno = found ? EEXIST : ENODEV;
-        bc_fail(e,
-                found
-                    ? "Mais de um adaptador corresponde à seleção. Escolha o dispositivo USB exato."
-                    : "O adaptador selecionado está ausente. Nenhum outro dispositivo será usado.");
+        bc_fail(e, found ? bc_tr("Mais de um adaptador corresponde à seleção. Escolha o "
+                                 "dispositivo USB exato.")
+                         : bc_tr("O adaptador selecionado está ausente. Nenhum outro dispositivo "
+                                 "será usado."));
         goto fail;
     }
     if (!probe) {

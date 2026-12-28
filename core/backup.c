@@ -958,7 +958,9 @@ rollback:
                 rollback_failed = 1;
         }
         bc_fail(e, "Restauração falhou: %s. %s; cópia em %.160s.", cause,
-                rollback_failed ? "Abra Recuperação assistida" : "Alterações revertidas", recovery);
+                rollback_failed ? bc_tr("Abra Recuperação assistida")
+                                : bc_tr("Alterações revertidas"),
+                recovery);
     }
 done:
     if (journal)

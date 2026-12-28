@@ -10,15 +10,15 @@
     double confirmation_min = 0, confirmation_max = 0;
 
     void make_confirmation() {
-        confirmation = new Dialog(660, 540, "BPCB · Conferência do teste");
+        confirmation = new Dialog(660, 540, bc_tr("BPCB · Conferência do teste"));
         confirmation->minw = 660;
         confirmation->minh = 540;
         confirmation->size_range(660, 540);
         confirmation->set_modal();
-        confirmation_title = label("Conferência do teste", 23, true);
+        confirmation_title = label(bc_tr("Conferência do teste"), 23, true);
         confirmation_text = label("", 15);
         confirmation_text->align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
-        confirmation_label = label("Tensão medida no multímetro (V)", 13);
+        confirmation_label = label(bc_tr("Tensão medida no multímetro (V)"), 13);
         confirmation_value = new StableInput(0, 0, 100, 38);
         confirmation_value->box(input_box);
         confirmation_value->textsize(17);
@@ -27,21 +27,21 @@
         confirmation_unit = new Choice();
         confirmation_unit->box(input_box);
         confirmation_unit->textsize(14);
-        rigol_read = new Button("Ler Rigol");
+        rigol_read = new Button(bc_tr("Ler Rigol"));
         rigol_read->callback(
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
                 a->start_rigol(a->confirmation_instrument_request);
             },
             this);
-        rigol_details = new Button("Detalhes");
+        rigol_details = new Button(bc_tr("Detalhes"));
         rigol_details->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->show_rigol_details();
             },
             this);
-        confirmation_cancel = new Button("Parar teste", 2);
-        confirmation_accept = new Button("Confirmar", 1);
+        confirmation_cancel = new Button(bc_tr("Parar teste"), 2);
+        confirmation_accept = new Button(bc_tr("Confirmar"), 1);
         confirmation_cancel->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->answer_confirmation(false);
@@ -124,7 +124,7 @@
                 !std::strcmp(confirmation_unit->text(i), bc_str(event, "display_unit")))
                 confirmation_unit->value(i);
         confirmation_label->copy_label(
-            "Leitura medida · escolha a unidade ou escreva-a junto do valor");
+            bc_tr("Leitura medida · escolha a unidade ou escreva-a junto do valor"));
         if (confirmation_number)
             confirmation_unit->show();
         else
@@ -132,12 +132,13 @@
         if (confirmation_number) {
             confirmation_value->show();
             confirmation_label->show();
-            confirmation_accept->copy_label(confirmation_id == "medir" ? "Concluir medição"
-                                                                       : "Confirmar leitura");
+            confirmation_accept->copy_label(confirmation_id == "medir"
+                                                ? bc_tr("Concluir medição")
+                                                : bc_tr("Confirmar leitura"));
         } else {
             confirmation_value->hide();
             confirmation_label->hide();
-            confirmation_accept->copy_label("Preparado: iniciar");
+            confirmation_accept->copy_label(bc_tr("Preparado: iniciar"));
         }
         confirmation->position(win.x() + std::max(0, (win.w() - confirmation->w()) / 2),
                                win.y() + 40);
@@ -159,7 +160,7 @@
             bc_job_reply(job, confirmation_id.c_str(), 0);
             bc_job_cancel(job);
             confirmation->hide();
-            set_status("Parada solicitada. Confira a tensão física.");
+            set_status(bc_tr("Parada solicitada. Confira a tensão física."));
             return;
         }
         if (confirmation_number) {
@@ -175,7 +176,7 @@
             if (!confirmation_measurement &&
                 (value < confirmation_min || value > confirmation_max)) {
                 confirmation_error->copy_label(
-                    "Informe uma leitura dentro da faixa, ou clique em Parar teste.");
+                    bc_tr("Informe uma leitura dentro da faixa, ou clique em Parar teste."));
                 return;
             }
             json_object *acquired = rigol_acquisition &&

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(bancada_pcb VERSION 0.16.4 LANGUAGES C CXX)
+project(bancada_pcb VERSION 0.17.0 LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -55,6 +55,7 @@ add_library(
     core/pdf.c
     core/assessment.c
     core/common.c
+    core/language.c
     core/model.c
     core/packages.c
     core/jobs.c
@@ -162,6 +163,10 @@ if(BUILD_GUI)
 endif()
 include(CTest)
 if(BUILD_TESTING AND NOT WIN32)
+    add_executable(language_test tests/language_test.c)
+    target_link_libraries(language_test PRIVATE bancada_core)
+    target_compile_options(language_test PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+    add_test(NAME language_offline COMMAND language_test)
     function(bpcb_test target source name)
         add_executable(${target} ${source})
         target_link_libraries(${target} PRIVATE bancada_core)
@@ -202,6 +207,12 @@ if(BUILD_TESTING AND NOT WIN32)
     target_link_libraries(firmware_plan_test_runner PRIVATE bancada_core)
     target_link_options(firmware_plan_test_runner PRIVATE -Wl,--wrap=bc_openocd_run)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME language_integration_offline
+                 COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/language_test.py
+                         $<TARGET_FILE:bancada-core>
+        )
+    endif()
     add_test(NAME communication_uart_offline
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/communication_serial_test.py
                      $<TARGET_FILE:bancada-core>

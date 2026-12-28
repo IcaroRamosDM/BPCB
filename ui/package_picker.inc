@@ -32,7 +32,7 @@
     }
 
     void make_picker() {
-        picker = new Dialog(960, 680, "Instalar bancada");
+        picker = new Dialog(960, 680, bc_tr("Instalar bancada"));
         picker->set_modal();
         picker->on_layout = [this] {
             picker_layout();
@@ -54,7 +54,7 @@
             this);
         picker_title = label("", 27, true);
         picker_description = label("", 14);
-        picker_path_label = label("PASTA", 12, true);
+        picker_path_label = label(bc_tr("PASTA"), 12, true);
         picker_location = new CommitInput(0, 0, 100, 38);
         picker_location->box(input_box);
         picker_location->textsize(14);
@@ -84,10 +84,10 @@
         picker_up = new Button("↑");
         picker_up->labelsize(23);
         picker_places_card = card();
-        picker_places_title = label("LOCAIS", 12, true);
-        picker_home = new Button("Pasta pessoal");
-        picker_project = new Button("Pasta do aplicativo");
-        picker_build = new Button("Pacotes gerados");
+        picker_places_title = label(bc_tr("LOCAIS"), 12, true);
+        picker_home = new Button(bc_tr("Pasta pessoal"));
+        picker_project = new Button(bc_tr("Pasta do aplicativo"));
+        picker_build = new Button(bc_tr("Pacotes gerados"));
         picker_up->callback(
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
@@ -113,7 +113,7 @@
             },
             this);
         picker_files = new Grid();
-        picker_files->headers = {"NOME", "TIPO"};
+        picker_files->headers = {bc_tr("NOME"), bc_tr("TIPO")};
         picker_files->name_first = true;
         picker_files->update();
         picker_files->callback(
@@ -128,7 +128,7 @@
             },
             this);
         picker_note = label("", 13);
-        picker_name_label = label("ARQUIVO", 12, true);
+        picker_name_label = label(bc_tr("ARQUIVO"), 12, true);
         picker_filename = new CommitInput(0, 0, 100, 38);
         picker_filename->box(input_box);
         picker_filename->textsize(14);
@@ -145,9 +145,9 @@
         picker_card = card();
         picker_summary = label("", 16);
         picker_summary->align(FL_ALIGN_TOP | FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
-        picker_cancel = new Button("Cancelar");
+        picker_cancel = new Button(bc_tr("Cancelar"));
         picker_cancel->shortcut(FL_Escape);
-        picker_accept = new Button("Abrir pacote", 1);
+        picker_accept = new Button(bc_tr("Abrir pacote"), 1);
         picker_cancel->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->cancel_picker();
@@ -238,8 +238,8 @@
             auto *item = json_object_array_get_idx(locations, i);
             add(bc_str(item, "label"), bc_str(item, "path"));
         }
-        add("Pasta do aplicativo", fs::path(bindir).parent_path().string());
-        add("Pacotes gerados", bindir);
+        add(bc_tr("Pasta do aplicativo"), fs::path(bindir).parent_path().string());
+        add(bc_tr("Pacotes gerados"), bindir);
         fs::path parent = picker_directory;
         while (!parent.empty()) {
             add(parent.string(), parent.string());
@@ -272,17 +272,19 @@
         enable(picker_accept, idle && (picker_stage != "browse" || picker_selected_directory ||
                                        *picker_filename->value()));
         enable(picker_cancel, !busy || operation == "inspect");
-        set_label(picker_accept, picker_stage == "confirm"     ? "Instalar bancada"
-                                 : picker_stage == "overwrite" ? "Substituir arquivo"
-                                 : picker_selected_directory   ? "Abrir pasta"
-                                 : picker_export               ? "Salvar pacote"
-                                                               : "Abrir pacote");
-        set_label(
-            picker_description,
-            picker_stage == "confirm"     ? "2 de 2 · Confira a placa e clique em Instalar bancada."
-            : picker_stage == "overwrite" ? "O destino já contém um arquivo com o mesmo nome."
-            : picker_export ? "Escolha a pasta, informe o nome e clique em Salvar pacote."
-                            : "1 de 2 · Escolha o arquivo .bancada e clique em Abrir pacote.");
+        set_label(picker_accept, picker_stage == "confirm"     ? bc_tr("Instalar bancada")
+                                 : picker_stage == "overwrite" ? bc_tr("Substituir arquivo")
+                                 : picker_selected_directory   ? bc_tr("Abrir pasta")
+                                 : picker_export               ? bc_tr("Salvar pacote")
+                                                               : bc_tr("Abrir pacote"));
+        set_label(picker_description,
+                  picker_stage == "confirm"
+                      ? bc_tr("2 de 2 · Confira a placa e clique em Instalar bancada.")
+                  : picker_stage == "overwrite"
+                      ? bc_tr("O destino já contém um arquivo com o mesmo nome.")
+                  : picker_export
+                      ? bc_tr("Escolha a pasta, informe o nome e clique em Salvar pacote.")
+                      : bc_tr("1 de 2 · Escolha o arquivo .bancada e clique em Abrir pacote."));
         if (picker_layout_stage != picker_stage)
             picker_layout();
     }
@@ -296,22 +298,23 @@
         picker_history.clear();
         picker_origin_x = viewport->xposition();
         picker_origin_y = viewport->yposition();
-        picker->copy_label(exporting ? "BPCB · Exportar bancada" : "BPCB · Instalar bancada");
+        picker->copy_label(exporting ? bc_tr("BPCB · Exportar bancada")
+                                     : bc_tr("BPCB · Instalar bancada"));
         picker->position(win.x() + std::max(0, (win.w() - picker->w()) / 2),
                          win.y() + std::max(0, (win.h() - picker->h()) / 2));
         picker->show();
-        picker_title->copy_label(exporting ? "Exportar bancada" : "Instalar bancada");
-        picker_description->copy_label(exporting
-                                           ? "Escolha a pasta e o nome do arquivo. O pacote reúne "
-                                             "a montagem, os testes, as instruções e os documentos."
-                                           : "Selecione o arquivo .bancada recebido. Você poderá "
-                                             "conferir a placa e a versão antes de instalar.");
+        picker_title->copy_label(exporting ? bc_tr("Exportar bancada") : bc_tr("Instalar bancada"));
+        picker_description->copy_label(
+            exporting ? bc_tr("Escolha a pasta e o nome do arquivo. O pacote reúne "
+                              "a montagem, os testes, as instruções e os documentos.")
+                      : bc_tr("Selecione o arquivo .bancada recebido. Você poderá "
+                              "conferir a placa e a versão antes de instalar."));
         picker_filename->value(exporting ? (board_id + ".bancada").c_str() : "");
         picker_selected_directory = false;
-        set_label(picker_name_label, exporting ? "Salvar como" : "Nome do arquivo");
+        set_label(picker_name_label, exporting ? bc_tr("Salvar como") : bc_tr("Nome do arquivo"));
         browse_directory(picker_directory.empty() ? home_directory() : picker_directory);
-        set_status(exporting ? "Escolha onde salvar o pacote."
-                             : "Escolha uma pasta e selecione o pacote.");
+        set_status(exporting ? bc_tr("Escolha onde salvar o pacote.")
+                             : bc_tr("Escolha uma pasta e selecione o pacote."));
         skin(picker);
         picker_layout();
         refresh();
@@ -332,7 +335,7 @@
         if (busy)
             bc_job_cancel(job);
         restore_picker_origin();
-        set_status("Seleção de pacote cancelada.");
+        set_status(bc_tr("Seleção de pacote cancelada."));
     }
 
     void browse_directory(const std::string &requested, bool remember = true) {
@@ -352,7 +355,7 @@
         picker_stage = "browse";
         browse_remember = remember;
 
-        picker_note->copy_label("Carregando pastas e arquivos .bancada…");
+        picker_note->copy_label(bc_tr("Carregando pastas e arquivos .bancada…"));
         picker_selected_directory = false;
         picker_files->selected = -1;
         if (!picker_export)
@@ -369,7 +372,7 @@
         browse_path = std::exchange(browse_pending, {});
         browse_job = bc_job_start("browse", root.c_str(), "", browse_path.c_str(), "", nullptr);
         if (!browse_job) {
-            picker_note->copy_label("Não foi possível carregar a pasta.");
+            picker_note->copy_label(bc_tr("Não foi possível carregar a pasta."));
             picker_controls();
             return;
         }
@@ -416,16 +419,19 @@
                     bool directory = json_object_get_boolean(bc_get(entry, "directory"));
                     std::string name = bc_str(entry, "name");
                     picker_entries.push_back({name, directory});
-                    picker_files->data.push_back({name, directory ? "Pasta" : "Bancada"});
+                    picker_files->data.push_back(
+                        {name, directory ? bc_tr("Pasta") : bc_tr("Bancada")});
                 }
                 picker_files->update();
                 picker_files->reset_scroll();
                 picker_note->copy_label(
                     json_object_get_boolean(bc_get(data, "truncated"))
-                        ? "Lista limitada a 20.000 itens. Informe uma subpasta no campo Pasta."
-                    : picker_entries.empty() ? "Nenhuma subpasta ou arquivo .bancada nesta pasta."
-                                             : "Pastas: abra com dois cliques. Arquivos: selecione "
-                                               "e use o botão abaixo.");
+                        ? bc_tr(
+                              "Lista limitada a 20.000 itens. Informe uma subpasta no campo Pasta.")
+                    : picker_entries.empty()
+                        ? bc_tr("Nenhuma subpasta ou arquivo .bancada nesta pasta.")
+                        : bc_tr("Pastas: abra com dois cliques. Arquivos: selecione "
+                                "e use o botão abaixo."));
             } else if (end && !strcmp(bc_str(end, "status"), "error")) {
                 picker_note->copy_label(bc_str(end, "message"));
                 set_status(bc_str(end, "message"));
@@ -493,8 +499,8 @@
             if (exists) {
                 picker_stage = "overwrite";
                 picker_summary->copy_label(
-                    ("Já existe um arquivo com este nome:\n\n" + export_destination +
-                     "\n\nSubstituir este arquivo pelo pacote da bancada atual?")
+                    (bc_tr("Já existe um arquivo com este nome:\n\n") + export_destination +
+                     bc_tr("\n\nSubstituir este arquivo pelo pacote da bancada atual?"))
                         .c_str());
                 picker_controls();
                 picker->redraw();
@@ -502,7 +508,7 @@
                 export_selected();
         } else {
             if (path.extension() != ".bancada") {
-                picker_note->copy_label("Selecione um arquivo com a extensão .bancada.");
+                picker_note->copy_label(bc_tr("Selecione um arquivo com a extensão .bancada."));
                 set_status(picker_note->label());
                 return;
             }
@@ -519,7 +525,7 @@
 
     void show_package_review(json_object *data) {
         if (!picking()) {
-            set_status("Instalação cancelada.");
+            set_status(bc_tr("Instalação cancelada."));
             return;
         }
         if (pending_profile)
@@ -528,12 +534,14 @@
         picker_stage = "confirm";
         pending_digest = bc_str(data, "package_digest");
         std::string message =
-            std::string(bc_str(data, "pcb")) + " · " + bc_str(data, "revision") + "\nPacote " +
-            bc_str(data, "version") + "\nAutor: " + bc_str(data, "author") +
-            "\n\nO pacote contém rotinas executáveis. Instale apenas arquivos de origem "
-            "conhecida.\n\nA instalação adiciona a bancada ao programa e não aciona a placa.";
+            std::string(bc_example_text(bc_str(data, "id"), bc_str(data, "pcb"))) + " · " +
+            bc_str(data, "revision") + bc_tr("\nPacote ") + bc_str(data, "version") +
+            bc_tr("\nAutor: ") + bc_str(data, "author") +
+            bc_tr(
+                "\n\nO pacote contém rotinas executáveis. Instale apenas arquivos de origem "
+                "conhecida.\n\nA instalação adiciona a bancada ao programa e não aciona a placa.");
         picker_summary->copy_label(message.c_str());
         picker_controls();
-        set_status("Pacote verificado. Confira os dados antes de instalar.");
+        set_status(bc_tr("Pacote verificado. Confira os dados antes de instalar."));
         picker->redraw();
     }

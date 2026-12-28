@@ -159,10 +159,10 @@ json_object *bc_frame_decode(json_object *spec, const uint8_t *data, size_t size
     json_object *r = json_object_new_object(), *readings = json_object_new_object();
     json_object_object_add(r, "readings", readings);
     int matched = 1;
-    const char *message = "Quadro e campos válidos.";
+    const char *message = bc_tr("Quadro e campos válidos.");
     if (size != (size_t)bc_num(spec, "length")) {
         matched = 0;
-        message = "Comprimento do quadro divergente.";
+        message = bc_tr("Comprimento do quadro divergente.");
         goto finish;
     }
     uint8_t prefix[16];
@@ -170,7 +170,7 @@ json_object *bc_frame_decode(json_object *spec, const uint8_t *data, size_t size
     bc_comm_hex(bc_str(spec, "prefix"), prefix, sizeof prefix, &np, e);
     if (np && memcmp(data, prefix, np)) {
         matched = 0;
-        message = "Prefixo do quadro divergente.";
+        message = bc_tr("Prefixo do quadro divergente.");
         goto finish;
     }
     json_object *c = bc_get(spec, "checksum");
@@ -194,7 +194,7 @@ json_object *bc_frame_decode(json_object *spec, const uint8_t *data, size_t size
                            : observed | ((unsigned)data[offset + 1] << 8);
         if (observed != expected) {
             matched = 0;
-            message = "Checksum do quadro inválido.";
+            message = bc_tr("Checksum do quadro inválido.");
             goto finish;
         }
     }
@@ -220,7 +220,7 @@ json_object *bc_frame_decode(json_object *spec, const uint8_t *data, size_t size
                     (!bc_get(f, "max") || value <= bc_num(f, "max"));
         if (!valid) {
             matched = 0;
-            message = "Campo do quadro fora dos limites ou não finito.";
+            message = bc_tr("Campo do quadro fora dos limites ou não finito.");
         }
         if (isfinite(raw))
             json_object_object_add(reading, "raw", json_object_new_double(raw));

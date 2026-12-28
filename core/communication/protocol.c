@@ -22,15 +22,16 @@ void bc_comm_deadline(bc_comm *s) {
 
 int bc_comm_check(bc_comm *s, bc_error *e) {
     if (!s)
-        return fault(e, ENOTCONN, "Sessão de comunicação não está aberta.");
+        return fault(e, ENOTCONN, bc_tr("Sessão de comunicação não está aberta."));
     if (s->lost)
-        return fault(e, s->lost,
-                     "Sessão interrompida; encerre e confira o dispositivo antes de abrir outra. "
-                     "Não houve reconexão automática.");
+        return fault(
+            e, s->lost,
+            bc_tr("Sessão interrompida; encerre e confira o dispositivo antes de abrir outra. "
+                  "Não houve reconexão automática."));
     if (s->cancel && s->cancel(s->cancel_context))
-        return fault(e, ECANCELED, "Comunicação cancelada.");
+        return fault(e, ECANCELED, bc_tr("Comunicação cancelada."));
     if (bc_comm_now() >= s->deadline)
-        return fault(e, ETIMEDOUT, "Tempo limite da transação excedido.");
+        return fault(e, ETIMEDOUT, bc_tr("Tempo limite da transação excedido."));
     return 0;
 }
 
@@ -48,7 +49,7 @@ int bc_comm_write(bc_comm *s, const uint8_t *data, size_t n, bc_error *e) {
     int got = s->io.write(s->io.context, data, n, timeout, e);
     if (got < 0 || got != (int)n) {
         if (got >= 0)
-            fault(e, EIO, "Escrita incompleta; a transação não será repetida.");
+            fault(e, EIO, bc_tr("Escrita incompleta; a transação não será repetida."));
         if (errno != ENXIO && errno != ECANCELED)
             s->lost = errno ? errno : EIO;
         return -1;
@@ -67,9 +68,9 @@ int bc_comm_read(bc_comm *s, uint8_t *data, size_t n, bc_error *e) {
         int got = s->io.read(s->io.context, data + done, n - done, timeout, e);
         if (got <= 0 || got > (int)(n - done)) {
             if (got == 0)
-                fault(e, ETIMEDOUT, "Resposta incompleta ou ausente.");
+                fault(e, ETIMEDOUT, bc_tr("Resposta incompleta ou ausente."));
             else if (got > 0)
-                fault(e, EIO, "Resposta maior que o buffer.");
+                fault(e, EIO, bc_tr("Resposta maior que o buffer."));
             s->lost = errno ? errno : EIO;
             return -1;
         }
@@ -85,7 +86,7 @@ int bc_comm_feature(bc_comm *s, uint8_t *data, size_t size, int get, bc_error *e
     int n = s->io.feature(s->io.context, data, size, get, t, e);
     if (n != (int)size) {
         if (n >= 0)
-            fault(e, EIO, "Relatório HID incompleto.");
+            fault(e, EIO, bc_tr("Relatório HID incompleto."));
         s->lost = errno ? errno : EIO;
         return -1;
     }
@@ -110,7 +111,7 @@ static int ch_byte(bc_comm *s, uint8_t b, bc_error *e) {
     uint8_t p[] = {0xaa, 0x80, b, 0}, ack;
     if (command(s, p, sizeof p, e) < 0 || bc_comm_read(s, &ack, 1, e) < 0)
         return -1;
-    return ack & 0x80 ? fault(e, ENXIO, "I²C: dispositivo respondeu NACK.") : 0;
+    return ack & 0x80 ? fault(e, ENXIO, bc_tr("I²C: dispositivo respondeu NACK.")) : 0;
 }
 
 static int ft_gpio(bc_comm *s, uint8_t value, uint8_t direction, bc_error *e) {
@@ -147,7 +148,7 @@ static int ft_byte(bc_comm *s, uint8_t value, bc_error *e) {
     uint8_t p[] = {0x80, 0, 3, 0x11, 0, 0, value, 0x80, 0, 1, 0x22, 0, 0x87}, ack;
     if (command(s, p, sizeof p, e) < 0 || bc_comm_read(s, &ack, 1, e) < 0)
         return -1;
-    return ack & 0x01 ? fault(e, ENXIO, "I²C: dispositivo respondeu NACK.") : 0;
+    return ack & 0x01 ? fault(e, ENXIO, bc_tr("I²C: dispositivo respondeu NACK.")) : 0;
 }
 
 static int ft_read_byte(bc_comm *s, uint8_t *value, int last, bc_error *e) {
@@ -162,7 +163,7 @@ static int mcp_command(bc_comm *s, uint8_t p[64], uint8_t r[64], bc_error *e) {
     if (command(s, p, 64, e) < 0 || bc_comm_read(s, r, 64, e) < 0)
         return -1;
     if (r[0] != p[0])
-        return fault(e, EIO, "MCP2221A: resposta não corresponde ao comando.");
+        return fault(e, EIO, bc_tr("MCP2221A: resposta não corresponde ao comando."));
     return 0;
 }
 
@@ -171,17 +172,17 @@ static int mcp_status(bc_comm *s, uint8_t r[64], bc_error *e) {
     if (mcp_command(s, p, r, e) < 0)
         return -1;
     if (r[1])
-        return fault(e, EIO, "MCP2221A: falha ao consultar estado.");
+        return fault(e, EIO, bc_tr("MCP2221A: falha ao consultar estado."));
     if (r[20] & 0x40)
-        return fault(e, ENXIO, "MCP2221A: endereço/dado não confirmado (NACK).");
+        return fault(e, ENXIO, bc_tr("MCP2221A: endereço/dado não confirmado (NACK)."));
     if (r[8] == 0x25)
-        return fault(e, ENXIO, "MCP2221A: NACK no endereço.");
+        return fault(e, ENXIO, bc_tr("MCP2221A: NACK no endereço."));
     switch (r[8]) {
         case 0x12:
         case 0x23:
         case 0x44:
         case 0x62:
-            return fault(e, ETIMEDOUT, "MCP2221A: timeout do barramento I²C.");
+            return fault(e, ETIMEDOUT, bc_tr("MCP2221A: timeout do barramento I²C."));
         default:
             return 0;
     }
@@ -211,7 +212,7 @@ static int mcp_i2c(bc_comm *s, bc_comm_i2c_message *m, unsigned n, bc_error *e) 
         if (mcp_command(s, p, r, e) < 0)
             return -1;
         if (r[1])
-            return fault(e, EBUSY, "MCP2221A: motor I²C ocupado; escrita não repetida.");
+            return fault(e, EBUSY, bc_tr("MCP2221A: motor I²C ocupado; escrita não repetida."));
         if (!read) {
             if (mcp_wait(s, n == 2, e) < 0)
                 return -1;
@@ -223,7 +224,7 @@ static int mcp_i2c(bc_comm *s, bc_comm_i2c_message *m, unsigned n, bc_error *e) 
                 if (bc_comm_check(s, e) < 0 || mcp_command(s, p, r, e) < 0)
                     return -1;
                 if (r[1] || r[3] == 127 || r[3] > 60 || r[3] > m[i].size - at)
-                    return fault(e, EIO, "MCP2221A: resposta I²C inválida/incompleta.");
+                    return fault(e, EIO, bc_tr("MCP2221A: resposta I²C inválida/incompleta."));
                 if (r[3]) {
                     memcpy(m[i].data + at, r + 4, r[3]);
                     at += r[3];
@@ -243,7 +244,8 @@ static int mcp_i2c(bc_comm *s, bc_comm_i2c_message *m, unsigned n, bc_error *e) 
 static int cp_read_report(bc_comm *s, uint8_t r[64], uint8_t expected, bc_error *e) {
     if (bc_comm_read(s, r, 64, e) < 0)
         return -1;
-    return r[0] == expected ? 0 : fault(e, EIO, "CP2112: identificador de resposta inesperado.");
+    return r[0] == expected ? 0
+                            : fault(e, EIO, bc_tr("CP2112: identificador de resposta inesperado."));
 }
 
 static int cp_status(bc_comm *s, size_t expected, bc_error *e) {
@@ -253,9 +255,9 @@ static int cp_status(bc_comm *s, size_t expected, bc_error *e) {
             return -1;
         if (r[1] == 2) {
             if (r[2] != 5)
-                return fault(e, EIO, "CP2112: conclusão sem confirmação de sucesso.");
+                return fault(e, EIO, bc_tr("CP2112: conclusão sem confirmação de sucesso."));
             if (expected && (((unsigned)r[5] << 8) | r[6]) != expected)
-                return fault(e, EIO, "CP2112: quantidade recebida difere da solicitada.");
+                return fault(e, EIO, bc_tr("CP2112: quantidade recebida difere da solicitada."));
             return 0;
         }
         if (r[1] == 3)
@@ -263,13 +265,14 @@ static int cp_status(bc_comm *s, size_t expected, bc_error *e) {
                          r[2] == 0   ? ENXIO
                          : r[2] == 1 ? ETIMEDOUT
                                      : EIO,
-                         r[2] == 0   ? "CP2112: NACK no endereço."
-                         : r[2] == 1 ? "CP2112: SCL preso/timeout."
-                                     : "CP2112: arbitragem perdida ou transferência incompleta.");
+                         r[2] == 0 ? bc_tr("CP2112: NACK no endereço.")
+                         : r[2] == 1
+                             ? bc_tr("CP2112: SCL preso/timeout.")
+                             : bc_tr("CP2112: arbitragem perdida ou transferência incompleta."));
         if (r[1] == 0 && (r[2] & 0xc0))
-            return fault(e, EBUSY, "CP2112: SCL/SDA presos desde a inicialização.");
+            return fault(e, EBUSY, bc_tr("CP2112: SCL/SDA presos desde a inicialização."));
         if (r[1] > 3)
-            return fault(e, EIO, "CP2112: estado de transferência inválido.");
+            return fault(e, EIO, bc_tr("CP2112: estado de transferência inválido."));
         pause_short();
     }
 }
@@ -313,7 +316,7 @@ static int cp_i2c(bc_comm *s, bc_comm_i2c_message *m, unsigned n, bc_error *e) {
             if (command(s, p, 3, e) < 0 || cp_read_report(s, r, 0x13, e) < 0)
                 return -1;
             if (r[1] == 3 || r[1] > 3 || r[2] == 0 || r[2] > want)
-                return fault(e, EIO, "CP2112: leitura incompleta/inválida.");
+                return fault(e, EIO, bc_tr("CP2112: leitura incompleta/inválida."));
             memcpy(read->data + at, r + 3, r[2]);
             at += r[2];
         }
@@ -335,7 +338,7 @@ int bc_comm_protocol_init(bc_comm *s, bc_error *e) {
         return ch_command(s, (uint8_t)(0x60u | (hz == 20000 ? 0u : hz == 100000 ? 1u : 2u)), e);
     if (s->kind == BC_FT232H) {
         if (!s->io.control)
-            return fault(e, ENOSYS, "FT232H: controle USB indisponível.");
+            return fault(e, ENOSYS, bc_tr("FT232H: controle USB indisponível."));
         /* SIO reset/purge, low latency and MPSSE mode. No EEPROM writes. */
         const unsigned requests[][3] = {{0, 0, 0}, {0, 1, 0},  {0, 2, 0},
                                         {9, 2, 0}, {11, 0, 0}, {11, 0x0200, 0}};
@@ -346,13 +349,13 @@ int bc_comm_protocol_init(bc_comm *s, bc_error *e) {
         if (command(s, sync, sizeof sync, e) < 0 || bc_comm_read(s, answer, 2, e) < 0)
             return -1;
         if (answer[0] != 0xfa || answer[1] != 0xaa)
-            return fault(e, EIO, "FT232H: sincronização MPSSE falhou.");
+            return fault(e, EIO, bc_tr("FT232H: sincronização MPSSE falhou."));
         int i2c = !strcmp(bc_str(s->config, "bus"), "i2c");
         unsigned base = i2c ? 20000000u : 30000000u, divider = (base + hz - 1) / hz;
         if (!divider)
             divider = 1;
         if (divider > 65536)
-            return fault(e, EINVAL, "Frequência MPSSE fora da faixa.");
+            return fault(e, EINVAL, bc_tr("Frequência MPSSE fora da faixa."));
         s->actual_hz = base / divider;
         --divider;
         uint8_t p[] = {0x8a,
@@ -383,14 +386,14 @@ int bc_comm_protocol_init(bc_comm *s, bc_error *e) {
         return r[1] == 0 && r[3] == 0x20
                    ? 0
                    : fault(e, EBUSY,
-                           "MCP2221A: não foi possível configurar o clock; motor ocupado.");
+                           bc_tr("MCP2221A: não foi possível configurar o clock; motor ocupado."));
     }
     if (s->kind == BC_CP2112) {
         uint8_t version[3] = {5};
         if (bc_comm_feature(s, version, sizeof version, 1, e) < 0)
             return -1;
         if (version[1] != 0x0c)
-            return fault(e, ENODEV, "O dispositivo HID não confirmou ser um CP2112.");
+            return fault(e, ENODEV, bc_tr("O dispositivo HID não confirmou ser um CP2112."));
         unsigned timeout = (unsigned)bc_num(s->config, "timeout_ms");
         if (timeout > 1000)
             timeout = 1000;
@@ -412,10 +415,10 @@ int bc_comm_protocol_init(bc_comm *s, bc_error *e) {
         if (bc_comm_feature(s, p, sizeof p, 0, e) < 0 || bc_comm_feature(s, r, sizeof r, 1, e) < 0)
             return -1;
         if (memcmp(p, r, sizeof p))
-            return fault(e, EIO, "CP2112: configuração SMBus não confirmada.");
+            return fault(e, EIO, bc_tr("CP2112: configuração SMBus não confirmada."));
         return 0;
     }
-    return fault(e, ENOSYS, "Driver de comunicação indisponível.");
+    return fault(e, ENOSYS, bc_tr("Driver de comunicação indisponível."));
 }
 
 int bc_comm_protocol_i2c(bc_comm *s, bc_comm_i2c_message *m, unsigned n, bc_error *e) {

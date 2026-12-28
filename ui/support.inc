@@ -12,22 +12,22 @@
 
     const char *recovery_state_label(const char *state) {
         if (!std::strcmp(state, "prepared"))
-            return "Preparada, revisão pendente";
+            return bc_tr("Preparada, revisão pendente");
         if (!std::strcmp(state, "applying"))
-            return "Restauração interrompida";
+            return bc_tr("Restauração interrompida");
         if (!std::strcmp(state, "recovering"))
-            return "Recuperação interrompida";
+            return bc_tr("Recuperação interrompida");
         if (!std::strcmp(state, "completed"))
-            return "Restauração concluída";
+            return bc_tr("Restauração concluída");
         if (!std::strcmp(state, "recovered"))
-            return "Dados anteriores recuperados";
+            return bc_tr("Dados anteriores recuperados");
         if (!std::strcmp(state, "kept"))
-            return "Dados atuais mantidos";
+            return bc_tr("Dados atuais mantidos");
         if (!std::strcmp(state, "rolled_back"))
-            return "Falha revertida";
+            return bc_tr("Falha revertida");
         if (!std::strcmp(state, "legacy"))
-            return "Cópia antiga, revisão manual";
-        return "Diário inválido, revisão manual";
+            return bc_tr("Cópia antiga, revisão manual");
+        return bc_tr("Diário inválido, revisão manual");
     }
 
     void support_log(const std::string &op, json_object *end) {
@@ -50,8 +50,8 @@
             json_object_put(diagnostic_snapshot);
             diagnostic_snapshot = nullptr;
         }
-        diagnostic_text.text(
-            "Clique em Gerar prévia para conferir exatamente o conteúdo que será exportado.");
+        diagnostic_text.text(bc_tr(
+            "Clique em Gerar prévia para conferir exatamente o conteúdo que será exportado."));
         support_controls();
     }
 
@@ -84,7 +84,7 @@
     void export_diagnostic() {
         if (busy || !diagnostic_snapshot)
             return;
-        auto path = choose_file("Exportar a prévia do diagnóstico", "JSON\t*.json", true,
+        auto path = choose_file(bc_tr("Exportar a prévia do diagnóstico"), "JSON\t*.json", true,
                                 "BPCB-diagnostico.json");
         if (path.empty())
             return;
@@ -124,16 +124,18 @@
         if (busy || session_active || recovery_token.empty())
             return;
         if (mount_changed) {
-            recovery_text.text(
-                "Há edições não salvas de componentes. Preserve-as antes de recuperar os dados.");
+            recovery_text.text(bc_tr(
+                "Há edições não salvas de componentes. Preserve-as antes de recuperar os dados."));
             return;
         }
         const char *message =
-            keep ? "Manter os dados atuais, mesmo que a restauração tenha sido parcial, e liberar "
-                   "os ensaios? Confira cada cadastro antes de testar."
-                 : "Recuperar os valores anteriores indicados na prévia? A restauração será "
-                   "desfeita somente onde os dados não mudaram depois dela.";
-        if (fl_choice("%s", "Cancelar", keep ? "Manter atuais" : "Recuperar anteriores", nullptr,
+            keep ? bc_tr("Manter os dados atuais, mesmo que a restauração tenha sido parcial, e "
+                         "liberar "
+                         "os ensaios? Confira cada cadastro antes de testar.")
+                 : bc_tr("Recuperar os valores anteriores indicados na prévia? A restauração será "
+                         "desfeita somente onde os dados não mudaram depois dela.");
+        if (fl_choice("%s", bc_tr("Cancelar"),
+                      keep ? bc_tr("Manter atuais") : bc_tr("Recuperar anteriores"), nullptr,
                       message) != 1)
             return;
         auto *values = json_object_new_object();
@@ -167,7 +169,8 @@
             return true;
         }
         if (op == "diagnostic_export") {
-            set_status(ok ? "Prévia exportada. Nenhum dado foi enviado pela rede." : message);
+            set_status(ok ? bc_tr("Prévia exportada. Nenhum dado foi enviado pela rede.")
+                          : message);
             return true;
         }
         if (op.rfind("recovery_", 0) != 0)
@@ -199,25 +202,31 @@
                                                                               : -1);
             recovery_text.text(
                 recovery_blocked
-                    ? "Há restauração pendente ou diário inválido. Novos ensaios estão bloqueados. "
-                      "Selecione a cópia e confira a prévia antes de recuperar os dados anteriores "
-                      "ou manter os atuais. Nenhuma ação é automática."
-                    : "Nenhuma restauração interrompida. As cópias concluídas também podem ser "
-                      "conferidas para desfazer uma restauração. Cópias antigas (legacy) exigem "
-                      "conferência manual.");
+                    ? bc_tr("Há restauração pendente ou diário inválido. Novos ensaios estão "
+                            "bloqueados. "
+                            "Selecione a cópia e confira a prévia antes de recuperar os dados "
+                            "anteriores "
+                            "ou manter os atuais. Nenhuma ação é automática.")
+                    : bc_tr(
+                          "Nenhuma restauração interrompida. As cópias concluídas também podem ser "
+                          "conferidas para desfazer uma restauração. Cópias antigas (legacy) "
+                          "exigem "
+                          "conferência manual."));
         } else if (op == "recovery_inspect") {
             auto *data = bc_get(end, "data");
             recovery_token = bc_str(data, "token");
             std::ostringstream text;
-            text << recovery_id << "\nEstado: " << recovery_state_label(bc_str(data, "state"))
-                 << "\nAlterações posteriores: " << bc_num(data, "conflicts") << "\n\n";
+            text << recovery_id << bc_tr("\nEstado: ")
+                 << recovery_state_label(bc_str(data, "state"))
+                 << bc_tr("\nAlterações posteriores: ") << bc_num(data, "conflicts") << "\n\n";
             auto *files = bc_get(data, "files");
             for (size_t i = 0; i < json_object_array_length(files); i++) {
                 auto *item = json_object_array_get_idx(files, i);
-                text << bc_str(item, "path") << "\n  " << bc_str(item, "status") << "\n";
+                text << bc_str(item, "path") << "\n  " << bc_tr(bc_str(item, "status")) << "\n";
             }
-            text << "\nRecuperar anteriores recusa alterações posteriores. Manter atuais apenas "
-                    "encerra a pendência. As cópias permanecem na pasta de dados.";
+            text << bc_tr(
+                "\nRecuperar anteriores recusa alterações posteriores. Manter atuais apenas "
+                "encerra a pendência. As cópias permanecem na pasta de dados.");
             recovery_text.text(text.str().c_str());
         } else {
             recovery_token.clear();
@@ -225,23 +234,26 @@
             if (profile)
                 load_board(board_id);
             show_recovery();
-            set_status("Recuperação revisada. Confira os cadastros e a calibração antes do próximo "
-                       "ensaio.");
+            set_status(
+                bc_tr("Recuperação revisada. Confira os cadastros e a calibração antes do próximo "
+                      "ensaio."));
         }
         return true;
     }
 
     void make_support() {
-        diagnostic_dialog = new Dialog(900, 680, "BPCB · Diagnóstico técnico");
+        diagnostic_dialog = new Dialog(900, 680, bc_tr("BPCB · Diagnóstico técnico"));
         diagnostic_dialog->minw = 760;
         diagnostic_dialog->minh = 580;
         diagnostic_dialog->size_range(760, 580);
-        auto *intro = label("Confira a prévia antes de exportar. Contém versão, sistema, pacote e "
-                            "até 100 mensagens desta abertura. Mensagens podem citar caminhos "
-                            "locais. Nenhum envio é automático.",
-                            14);
-        diagnostic_instrument = new Check(
-            0, 0, 100, 28, "Incluir última consulta ao Rigol (pode conter IP e número de série)");
+        auto *intro =
+            label(bc_tr("Confira a prévia antes de exportar. Contém versão, sistema, pacote e "
+                        "até 100 mensagens desta abertura. Mensagens podem citar caminhos "
+                        "locais. Nenhum envio é automático."),
+                  14);
+        diagnostic_instrument =
+            new Check(0, 0, 100, 28,
+                      bc_tr("Incluir última consulta ao Rigol (pode conter IP e número de série)"));
         diagnostic_instrument->labelsize(14);
         diagnostic_instrument->value(0);
         diagnostic_instrument->callback(
@@ -250,10 +262,10 @@
             },
             this);
         diagnostic_view = display(diagnostic_text);
-        diagnostic_text.text("Clique em Gerar prévia para conferir o conteúdo.");
-        diagnostic_preview = new Button("Gerar prévia");
-        diagnostic_export = new Button("Exportar prévia", 1);
-        auto *close = new Button("Fechar");
+        diagnostic_text.text(bc_tr("Clique em Gerar prévia para conferir o conteúdo."));
+        diagnostic_preview = new Button(bc_tr("Gerar prévia"));
+        diagnostic_export = new Button(bc_tr("Exportar prévia"), 1);
+        auto *close = new Button(bc_tr("Fechar"));
         diagnostic_preview->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->preview_diagnostic();
@@ -282,7 +294,7 @@
             diagnostic_dialog->hide();
         };
         diagnostic_dialog->end();
-        recovery_dialog = new Dialog(930, 660, "BPCB · Recuperação de restauração");
+        recovery_dialog = new Dialog(930, 660, bc_tr("BPCB · Recuperação de restauração"));
         recovery_dialog->minw = 800;
         recovery_dialog->minh = 560;
         recovery_dialog->size_range(800, 560);
@@ -293,15 +305,15 @@
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
                 a->recovery_token.clear();
-                a->recovery_text.text("Seleção alterada. Confira novamente a prévia.");
+                a->recovery_text.text(bc_tr("Seleção alterada. Confira novamente a prévia."));
                 a->support_controls();
             },
             this);
-        recovery_refresh = new Button("Atualizar lista");
-        recovery_inspect = new Button("Conferir prévia", 1);
-        recovery_undo = new Button("Recuperar anteriores");
-        recovery_keep = new Button("Manter atuais");
-        auto *close_recovery = new Button("Fechar");
+        recovery_refresh = new Button(bc_tr("Atualizar lista"));
+        recovery_inspect = new Button(bc_tr("Conferir prévia"), 1);
+        recovery_undo = new Button(bc_tr("Recuperar anteriores"));
+        recovery_keep = new Button(bc_tr("Manter atuais"));
+        auto *close_recovery = new Button(bc_tr("Fechar"));
         recovery_view = display(recovery_text);
         recovery_refresh->callback(
             [](Fl_Widget *, void *v) {
@@ -354,4 +366,131 @@
         recovery_view->buffer(nullptr);
         delete diagnostic_dialog;
         delete recovery_dialog;
+    }
+
+    Choice *language = nullptr;
+    Button *help_button = nullptr;
+    Dialog *help_dialog = nullptr;
+    Fl_Text_Buffer help_body;
+    Fl_Text_Display *help_reading = nullptr;
+    bc_language preferred_language = BC_PT_BR;
+    bool restart_requested = false;
+
+    bool save_preferences(bc_language next) {
+        const std::string path = root + "/ui.json";
+        bc_error error = {{0}};
+        auto *preferences = bc_read_json(path.c_str(), &error);
+        if (!preferences) {
+            if (g_file_test(path.c_str(), G_FILE_TEST_EXISTS)) {
+                set_status(error.text);
+                return false;
+            }
+            preferences = json_object_new_object();
+        }
+        if (!json_object_is_type(preferences, json_type_object)) {
+            json_object_put(preferences);
+            set_status(bc_tr("Preferências inválidas. O arquivo original foi preservado."));
+            return false;
+        }
+        json_object_object_add(preferences, "dark", json_object_new_boolean(dark));
+        json_object_object_add(preferences, "language",
+                               json_object_new_string(bc_language_code(next)));
+        const bool saved = bc_write_json(path.c_str(), preferences, &error) == 0;
+        json_object_put(preferences);
+        if (!saved)
+            set_status(error.text);
+        return saved;
+    }
+
+    void choose_language() {
+        const auto next = static_cast<bc_language>(language->value());
+        if (busy || running || recovery_blocked || session_active || !home->visible() ||
+            next < BC_PT_BR || next > BC_ES || !save_preferences(next)) {
+            language->value(static_cast<int>(preferred_language));
+            return;
+        }
+        preferred_language = next;
+        if (next == bc_language_current()) {
+            set_status(bc_tr("Idioma salvo."));
+            return;
+        }
+        set_status(bc_tr("Idioma salvo. Reabra o BPCB para aplicar."));
+        // O operador decide quando descartar a sessão. Nunca reinicie durante uma medição.
+        if (!job && !browse_job && !rigol_job && !mount_changed &&
+            fl_choice("%s", bc_tr("Depois"), bc_tr("Reabrir agora"), nullptr,
+                      bc_tr("Aplicar o idioma agora? Ao reabrir, os dados não salvos serão "
+                            "perdidos. Escolha Depois para continuar nesta sessão.")) == 1) {
+            restart_requested = true;
+            close_windows();
+        }
+    }
+
+    void make_language_controls() {
+        language = new Choice();
+        language->textsize(14);
+        language->add("Português (BR)|English|Español");
+        language->value(static_cast<int>(bc_language_current()));
+        language->callback(
+            [](Fl_Widget *, void *context) {
+                static_cast<App *>(context)->choose_language();
+            },
+            this);
+        help_button = new Button("?");
+        help_button->shortcut(FL_F + 1);
+        help_button->callback(
+            [](Fl_Widget *, void *context) {
+                auto *app = static_cast<App *>(context);
+                skin(app->help_dialog);
+                app->help_dialog->on_layout();
+                app->help_dialog->show();
+                app->help_reading->take_focus();
+            },
+            this);
+    }
+
+    void make_help() {
+        help_dialog = new Dialog(640, 480, bc_tr("BPCB · Ajuda e Sobre"));
+        help_dialog->minw = 480;
+        help_dialog->minh = 340;
+        help_dialog->size_range(480, 340);
+        help_dialog->set_modal();
+        auto *title = label(bc_tr("Primeiros passos"), 22, true);
+        help_reading = display(help_body);
+        help_body.text(bc_tr(
+            "1. Teste sem placa\n"
+            "Abra Laboratório, Protocolos UART, Quadro binário e Editar formato binário. "
+            "Importe o exemplo UART_Quadro.formato.json e decodifique a prévia. "
+            "Nenhum byte é transmitido.\n\n"
+            "2. Abra uma bancada\n"
+            "Instale apenas arquivos .bancada de origem confiável. Confira a placa e a revisão. "
+            "Use a simulação antes de conectar qualquer equipamento.\n\n"
+            "3. Histórico e idioma\n"
+            "Ative Guardar resultado para conservar uma medição. Altere o idioma na tela "
+            "inicial e reabra o programa quando seus dados estiverem salvos."));
+        auto *author = label((std::string(bc_tr("Sobre")) + " · BPCB " BC_VERSION
+                                                            " · Icaro Ramos Rodrigues dos Santos")
+                                 .c_str(),
+                             14, true);
+        auto *contact = label(bc_tr("Engenheiro Eletrônico · icaroelt@@gmail.com"), 14);
+        auto *links = label("github.com/IcaroRamosDM   ·   linkedin.com/in/icaro-ramos-r", 13);
+        auto *done = new Button(bc_tr("Fechar"), 1);
+        done->callback(
+            [](Fl_Widget *, void *context) {
+                static_cast<App *>(context)->help_dialog->on_close();
+            },
+            this);
+        help_dialog->on_close = [this] {
+            help_dialog->hide();
+            help_button->take_focus();
+        };
+        help_dialog->on_layout = [this, title, author, contact, links, done] {
+            const int width = help_dialog->w(), height = help_dialog->h();
+            rect(title, 22, 14, width - 44, 32);
+            rect(help_reading, 22, 58, width - 44, height - 210);
+            rect(author, 22, height - 142, width - 44, 24);
+            rect(contact, 22, height - 116, width - 44, 22);
+            rect(links, 22, height - 92, width - 44, 24);
+            rect(done, width - 145, height - 54, 123, 35);
+        };
+        help_dialog->end();
     }

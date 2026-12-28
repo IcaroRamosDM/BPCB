@@ -24,7 +24,8 @@ static int reply(bc_comm *s, uint8_t cmd, uint8_t *payload, size_t size, bc_erro
     if (bc_comm_read(s, header, sizeof header, e) < 0)
         return -1;
     if (header[0] != cmd || little16(header + 1) != size)
-        return fail(e, EIO, "resposta USB com comando ou tamanho inesperado; encerre a sessão.");
+        return fail(e, EIO,
+                    bc_tr("resposta USB com comando ou tamanho inesperado; encerre a sessão."));
     return bc_comm_read(s, payload, size, e);
 }
 
@@ -97,13 +98,13 @@ int bc_comm_ch347_init(bc_comm *s, bc_error *e) {
         divider++;
     }
     if (actual > hz)
-        return fail(e, EINVAL, "clock SPI abaixo de 468750 Hz.");
+        return fail(e, EINVAL, bc_tr("clock SPI abaixo de 468750 Hz."));
     if (firmware >= 0x0341) {
         uint8_t status;
         if (request(s, 0xe1, 4, &status, 1, e) < 0)
             return -1;
         if (status)
-            return fail(e, EIO, "a configuração da base do clock SPI foi recusada.");
+            return fail(e, EIO, bc_tr("a configuração da base do clock SPI foi recusada."));
     }
     uint8_t cfg[26], packet[29] = {0xc0, 26, 0}, status;
     if (request(s, 0xca, 1, cfg, sizeof cfg, e) < 0)
@@ -125,7 +126,7 @@ int bc_comm_ch347_init(bc_comm *s, bc_error *e) {
     if (bc_comm_write(s, packet, sizeof packet, e) < 0 || reply(s, 0xc0, &status, 1, e) < 0)
         return -1;
     if (status)
-        return fail(e, EIO, "a inicialização SPI foi recusada.");
+        return fail(e, EIO, bc_tr("a inicialização SPI foi recusada."));
     s->actual_hz = actual;
     return chip_select(s, 2, 0, e);
 }
@@ -143,9 +144,9 @@ static int output(bc_comm *s, const uint8_t *data, size_t size, bc_error *e) {
             return -1;
         for (size_t k = 0; k < n; k++) {
             if (ack[k] == 0)
-                return fail(e, ENXIO, "I²C recebeu NACK; o comando não será repetido.");
+                return fail(e, ENXIO, bc_tr("I²C recebeu NACK; o comando não será repetido."));
             if (ack[k] != 1)
-                return fail(e, EIO, "resposta de ACK I²C inválida.");
+                return fail(e, EIO, bc_tr("resposta de ACK I²C inválida."));
         }
         data += n;
         size -= n;
@@ -260,10 +261,11 @@ int bc_comm_ch347_open(bc_comm *s, int probe, bc_error *e) {
         json_object_put(list);
         errno = found ? EEXIST : ENODEV;
         return bc_fail(
-            e, found ? "Mais de uma interface CH347T corresponde. Escolha caminho/série e modo."
-                     : "Interface CH347T compatível ausente: M0=UART; M1/M2=UART+I²C+SPI; "
-                       "M3=UART+I²C+JTAG. Confira modo, caminho, permissão e driver; nenhum "
-                       "substituto foi escolhido.");
+            e,
+            found ? bc_tr("Mais de uma interface CH347T corresponde. Escolha caminho/série e modo.")
+                  : bc_tr("Interface CH347T compatível ausente: M0=UART; M1/M2=UART+I²C+SPI; "
+                          "M3=UART+I²C+JTAG. Confira modo, caminho, permissão e driver; nenhum "
+                          "substituto foi escolhido."));
     }
     int mode = (int)bc_num(selected, "mode");
     json_object_object_add(s->config, "device", json_object_get(bc_get(selected, "device")));
@@ -277,7 +279,7 @@ int bc_comm_ch347_open(bc_comm *s, int probe, bc_error *e) {
 
 int bc_comm_ch347_hid_encode(const uint8_t *data, size_t n, uint8_t packet[513], bc_error *e) {
     if (!data || n > 510 || !n)
-        return fail(e, EINVAL, "payload HID deve ter 1…510 bytes.");
+        return fail(e, EINVAL, bc_tr("payload HID deve ter 1…510 bytes."));
     memset(packet, 0, 513);
     put16(packet + 1, (unsigned)n);
     memcpy(packet + 3, data, n);
@@ -288,10 +290,10 @@ int bc_comm_ch347_hid_decode(const uint8_t *packet, size_t n, int windows, uint8
                              bc_error *e) {
     size_t offset = windows ? 1 : 0;
     if (n < offset + 2 || n > 512 + offset || (windows && packet[0]))
-        return fail(e, EIO, "relatório HID sem cabeçalho válido.");
+        return fail(e, EIO, bc_tr("relatório HID sem cabeçalho válido."));
     unsigned size = little16(packet + offset);
     if (size > 510 || size > n - offset - 2)
-        return fail(e, EIO, "comprimento HID inconsistente.");
+        return fail(e, EIO, bc_tr("comprimento HID inconsistente."));
     memcpy(data, packet + offset + 2, size);
     return (int)size;
 }
@@ -301,7 +303,7 @@ int bc_comm_ch347_hid_decode(const uint8_t *packet, size_t n, int windows, uint8
 static int tms_clocks(bc_comm *s, unsigned sequence, unsigned count, bc_error *e) {
     uint8_t packet[3 + 2 * 32 + 1] = {0xd1};
     if (count > 32)
-        return fail(e, EINVAL, "sequência TMS interna inválida.");
+        return fail(e, EINVAL, bc_tr("sequência TMS interna inválida."));
     put16(packet + 1, count * 2 + 1);
     for (unsigned k = 0; k < count; k++) {
         packet[3 + 2 * k] = (sequence & (1u << k)) ? 2 : 0;
@@ -326,7 +328,7 @@ static int jtag_init(bc_comm *s, bc_error *e) {
         index--;
     }
     if (actual > hz)
-        return fail(e, EINVAL, "clock JTAG solicitado indisponível no firmware.");
+        return fail(e, EINVAL, bc_tr("clock JTAG solicitado indisponível no firmware."));
     packet[4] = (uint8_t)index;
     if (bc_comm_write(s, packet, sizeof packet, e) < 0 || reply(s, 0xd0, &support, 1, e) < 0)
         return -1;

@@ -32,7 +32,7 @@ int bc_fail(bc_error *e, const char *fmt, ...) {
     if (e) {
         va_list ap;
         va_start(ap, fmt);
-        vsnprintf(e->text, sizeof e->text, fmt, ap);
+        vsnprintf(e->text, sizeof e->text, bc_tr(fmt), ap);
         va_end(ap);
     }
     return -1;

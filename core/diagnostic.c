@@ -93,10 +93,10 @@ json_object *bc_diagnostic(const char *root, const char *board, json_object *con
         json_object_object_add(out, "instrument", bc_clone(bc_get(context, "instrument")));
     json_object_object_add(
         out, "scope",
-        json_object_new_string(
+        json_object_new_string(bc_tr(
             "Prévia solicitada pelo operador. Mensagens podem conter caminhos locais. Dados do "
             "instrumento são incluídos somente se selecionados. Sem coleta de documentos, "
-            "credenciais ou histórico de ensaios; sem envio pela rede."));
+            "credenciais ou histórico de ensaios; sem envio pela rede.")));
     if (strlen(json_object_to_json_string_ext(out, JSON_C_TO_STRING_PLAIN)) > 1024u * 1024u) {
         json_object_put(out);
         bc_fail(e, "Prévia de diagnóstico excede 1 MiB.");

@@ -304,7 +304,8 @@ json_object *bc_preview(json_object *m, json_object *t, bc_error *e) {
         double v = json_object_get_double(value);
         if (!numeric(value) || v < bc_num(p, "min") || v > bc_num(p, "max") ||
             (json_object_get_boolean(bc_get(p, "integer")) && floor(v) != v)) {
-            bc_fail(e, "Valor fora da faixa: %s", bc_str(p, "label"));
+            bc_fail(e, "Valor fora da faixa: %s",
+                    bc_example_text(bc_str(m, "id"), bc_str(p, "label")));
             goto done;
         }
         json_object_object_add(vars, bc_str(p, "id"), json_object_new_double(v));
@@ -378,9 +379,10 @@ json_object *bc_preview(json_object *m, json_object *t, bc_error *e) {
             }
             if ((minimum && value < json_object_get_double(minimum)) ||
                 (maximum && value > json_object_get_double(maximum))) {
-                char *message = render(*bc_str(check, "message") ? bc_str(check, "message")
-                                                                 : "Parâmetros incompatíveis.",
-                                       vars, e);
+                char *message =
+                    render(*bc_str(check, "message") ? bc_str(check, "message")
+                                                     : bc_tr("Parâmetros incompatíveis."),
+                           vars, e);
                 if (message) {
                     bc_fail(e, "%s", message);
                     free(message);
@@ -389,10 +391,11 @@ json_object *bc_preview(json_object *m, json_object *t, bc_error *e) {
             }
         }
     }
-    char *instructions = render(bc_str(t, "instructions"), vars, e);
+    char *instructions =
+        render(bc_example_text(bc_str(m, "id"), bc_str(t, "instructions")), vars, e);
     if (!instructions)
         goto done;
-    char *expected = render(bc_str(t, "expected"), vars, e);
+    char *expected = render(bc_example_text(bc_str(m, "id"), bc_str(t, "expected")), vars, e);
     if (!expected) {
         free(instructions);
         goto done;

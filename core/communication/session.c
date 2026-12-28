@@ -109,10 +109,12 @@ json_object *bc_comm_probe(json_object *config, int (*cancel)(void *), void *con
         result, "scope",
         json_object_new_string(
             s->kind == BC_SERIAL
-                ? "Porta e permissão conferidas sem abrir/configurar UART; abertura pode alterar "
-                  "DTR/RTS e depende de uma operação explícita."
-                : "Acesso ao dispositivo conferido. Nenhum comando I²C/SPI, configuração MPSSE ou "
-                  "GPIO foi enviado. Não comprova conexões ou resposta da PCB."));
+                ? bc_tr("Porta e permissão conferidas sem abrir/configurar UART; abertura pode "
+                        "alterar "
+                        "DTR/RTS e depende de uma operação explícita.")
+                : bc_tr("Acesso ao dispositivo conferido. Nenhum comando I²C/SPI, configuração "
+                        "MPSSE ou "
+                        "GPIO foi enviado. Não comprova conexões ou resposta da PCB.")));
     bc_comm_close(s);
     return result;
 }

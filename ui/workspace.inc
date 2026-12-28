@@ -72,8 +72,9 @@
     void create_backup() {
         if (busy || session_active)
             return;
-        auto path = choose_file("Criar backup dos cadastros salvos", "Backup BPCB\t*.bpcbbackup",
-                                true, "BPCB-cadastros.bpcbbackup");
+        auto path =
+            choose_file(bc_tr("Criar backup dos cadastros salvos"),
+                        bc_tr("Backup BPCB\t*.bpcbbackup"), true, "BPCB-cadastros.bpcbbackup");
         if (path.empty())
             return;
         auto *v = json_object_new_object();
@@ -86,13 +87,14 @@
     void inspect_backup() {
         if (busy || session_active)
             return;
-        auto path = choose_file("Conferir backup", "Backup BPCB\t*.bpcbbackup", false, nullptr);
+        auto path = choose_file(bc_tr("Conferir backup"), bc_tr("Backup BPCB\t*.bpcbbackup"), false,
+                                nullptr);
         if (path.empty())
             return;
         backup_path = path;
         backup_token.clear();
         backup_policy->value(0);
-        backup_text.text("Conferindo conteúdo e compatibilidade…");
+        backup_text.text(bc_tr("Conferindo conteúdo e compatibilidade…"));
         launch("backup_inspect", path);
     }
 
@@ -100,14 +102,15 @@
         if (busy || session_active || backup_token.empty())
             return;
         if (mount_changed) {
-            backup_text.text(
-                "Salve ou descarte conscientemente as edições de componentes antes de restaurar.");
+            backup_text.text(bc_tr(
+                "Salve ou descarte conscientemente as edições de componentes antes de restaurar."));
             return;
         }
         if (backup_policy->value() == 1 &&
-            fl_choice("Substituir os dados indicados como conflito pelo conteúdo deste backup? Uma "
-                      "cópia de recuperação será preservada.",
-                      "Cancelar", "Substituir", nullptr) != 1)
+            fl_choice(
+                bc_tr("Substituir os dados indicados como conflito pelo conteúdo deste backup? Uma "
+                      "cópia de recuperação será preservada."),
+                bc_tr("Cancelar"), bc_tr("Substituir"), nullptr) != 1)
             return;
         auto *v = json_object_new_object();
         json_object_object_add(v, "replace", json_object_new_boolean(backup_policy->value() == 1));
@@ -118,12 +121,13 @@
     void export_pdf_record(json_object *record, const char *suggested) {
         if (busy || !record)
             return;
-        int choice = fl_choice("Conteúdo do PDF. Gráficos estão disponíveis apenas para resultados "
-                               "retidos nesta abertura.",
-                               "Cancelar", "Somente medidas", "Medidas e gráficos");
+        int choice =
+            fl_choice(bc_tr("Conteúdo do PDF. Gráficos estão disponíveis apenas para resultados "
+                            "retidos nesta abertura."),
+                      bc_tr("Cancelar"), bc_tr("Somente medidas"), bc_tr("Medidas e gráficos"));
         if (choice <= 0)
             return;
-        auto path = choose_file("Exportar relatório PDF", "PDF\t*.pdf", true, suggested);
+        auto path = choose_file(bc_tr("Exportar relatório PDF"), "PDF\t*.pdf", true, suggested);
         if (path.empty())
             return;
         auto *copy = bc_clone(record);
@@ -135,10 +139,10 @@
     void export_chart(bool png) {
         if (busy || chart->series.empty())
             return;
-        auto path =
-            choose_file(png ? "Exportar sinal e zoom atual" : "Exportar todas as amostras retidas",
-                        png ? "PNG\t*.png" : "CSV\t*.csv", true,
-                        png ? "BPCB-grafico.png" : "BPCB-amostras.csv");
+        auto path = choose_file(png ? bc_tr("Exportar sinal e zoom atual")
+                                    : bc_tr("Exportar todas as amostras retidas"),
+                                png ? "PNG\t*.png" : "CSV\t*.csv", true,
+                                png ? "BPCB-grafico.png" : "BPCB-amostras.csv");
         if (path.empty())
             return;
         auto *plot = chart->snapshot();
@@ -208,18 +212,18 @@
         bc_local_time(bc_str(comparison_reference, "started_at"), a, sizeof a);
         bc_local_time(bc_str(history_record, "started_at"), b, sizeof b);
         text << "A: " << a << "\nB: " << b
-             << "\nDiferença = B - A. Comparação informativa; confira as condições.\n\n";
+             << bc_tr("\nDiferença = B - A. Comparação informativa; confira as condições.\n\n");
         auto *warnings = bc_get(result, "warnings");
         for (size_t i = 0; i < json_object_array_length(warnings); i++)
-            text << "ATENÇÃO: " << json_object_get_string(json_object_array_get_idx(warnings, i))
-                 << "\n";
+            text << bc_tr("ATENÇÃO: ")
+                 << json_object_get_string(json_object_array_get_idx(warnings, i)) << "\n";
         auto *rows = bc_get(result, "rows");
         for (size_t i = 0; i < json_object_array_length(rows); i++) {
             auto *row = json_object_array_get_idx(rows, i);
             text << "\n"
                  << bc_str(row, "label") << " (" << bc_str(row, "unit")
                  << ")\nA: " << bc_num(row, "before") << "  |  B: " << bc_num(row, "after")
-                 << "  |  diferença: " << bc_num(row, "difference");
+                 << bc_tr("  |  diferença: ") << bc_num(row, "difference");
             if (bc_get(row, "percent"))
                 text << " (" << bc_num(row, "percent") << "%)";
             text << "\n";
@@ -247,7 +251,7 @@
                 if (!item || !json_object_get_boolean(bc_get(item, "enabled")))
                     continue;
                 session_ids.emplace_back(bc_str(item, "id"));
-                session_choices->add(bc_str(item, "title"), 1);
+                session_choices->add(bc_example_text(board_id.c_str(), bc_str(item, "title")), 1);
             }
             for (size_t i = 0; i < json_object_array_length(available); i++) {
                 auto *item = json_object_array_get_idx(available, i);
@@ -256,13 +260,14 @@
                         session_ids.end())
                     continue;
                 session_ids.emplace_back(bc_str(item, "id"));
-                session_choices->add(bc_str(item, "title"));
+                session_choices->add(bc_example_text(board_id.c_str(), bc_str(item, "title")));
             }
             if (ordered && json_object_array_length(ordered))
-                session_text.text((std::string("Roteiro do pacote: ") + bc_str(plan, "title") +
-                                   "\nOs testes sugeridos estão selecionados na ordem definida "
-                                   "pelo autor. Confira a seleção antes de iniciar a sessão.")
-                                      .c_str());
+                session_text.text(
+                    (std::string(bc_tr("Roteiro do pacote: ")) + bc_str(plan, "title") +
+                     bc_tr("\nOs testes sugeridos estão selecionados na ordem definida "
+                           "pelo autor. Confira a seleção antes de iniciar a sessão."))
+                        .c_str());
         }
         session_dialog->on_layout();
         skin(session_dialog);
@@ -272,27 +277,31 @@
 
     void update_session_summary() {
         std::ostringstream text;
-        text << "Bancada: " << session_board << "\n";
+        text << bc_tr("Bancada: ") << session_board << "\n";
         for (size_t i = 0; i < session_queue.size(); i++) {
             auto *step = json_object_array_get_idx(bc_get(session_record, "steps"), i);
-            text << i + 1 << ". " << (step ? bc_str(step, "title") : session_queue[i]) << " — "
-                 << (i < session_summary.size() ? session_summary[i] : "Pendente") << "\n";
+            text << i + 1 << ". "
+                 << (step ? bc_example_text(board_id.c_str(), bc_str(step, "title"))
+                          : session_queue[i])
+                 << " — " << (i < session_summary.size() ? session_summary[i] : bc_tr("Pendente"))
+                 << "\n";
         }
         text << "\n"
              << (session_active
-                     ? (session_waiting ? "Etapa preparada. Confira as instruções e parâmetros na "
-                                          "tela principal e clique em Iniciar teste."
-                                        : "Use Preparar próxima para conferir o próximo ensaio.")
+                     ? (session_waiting
+                            ? bc_tr("Etapa preparada. Confira as instruções e parâmetros na "
+                                    "tela principal e clique em Iniciar teste.")
+                            : bc_tr("Use Preparar próxima para conferir o próximo ensaio."))
                      : (session_success
-                            ? "Sessão concluída."
-                            : "Sessão encerrada. Os itens pendentes não foram executados."));
+                            ? bc_tr("Sessão concluída.")
+                            : bc_tr("Sessão encerrada. Os itens pendentes não foram executados.")));
         if (session_record)
             json_object_object_add(
                 session_record, "state",
-                json_object_new_string(session_active ? "Em andamento"
-                                       : session_success
-                                           ? "Concluída"
-                                           : "Encerrada com etapas interrompidas ou pendentes"));
+                json_object_new_string(
+                    session_active    ? bc_tr("Em andamento")
+                    : session_success ? bc_tr("Concluída")
+                                      : bc_tr("Encerrada com etapas interrompidas ou pendentes")));
         session_text.text(text.str().c_str());
         workspace_controls();
     }
@@ -306,7 +315,7 @@
             if (session_choices->checked(static_cast<int>(i + 1)))
                 session_queue.push_back(session_ids[i]);
         if (session_queue.empty() || session_queue.size() > 16) {
-            session_text.text("Selecione de 1 a 16 ensaios.");
+            session_text.text(bc_tr("Selecione de 1 a 16 ensaios."));
             session_queue.clear();
             return;
         }
@@ -328,7 +337,7 @@
             json_object_object_add(
                 step, "title",
                 json_object_new_string(definition ? bc_str(definition, "title") : id.c_str()));
-            json_object_object_add(step, "summary", json_object_new_string("Pendente"));
+            json_object_object_add(step, "summary", json_object_new_string(bc_tr("Pendente")));
             json_object_array_add(steps, step);
         }
         json_object_object_add(session_record, "steps", steps);
@@ -355,14 +364,15 @@
         session_waiting = true;
         update_session_summary();
         session_dialog->hide();
-        set_status("Etapa preparada. Confira conexões e parâmetros; Iniciar teste executa somente "
-                   "esta etapa.");
+        set_status(
+            bc_tr("Etapa preparada. Confira conexões e parâmetros; Iniciar teste executa somente "
+                  "esta etapa."));
     }
 
     void end_session() {
         if (running && session_active) {
             bc_job_cancel(job);
-            set_status("Parada da sessão solicitada. Confira a condição física.");
+            set_status(bc_tr("Parada da sessão solicitada. Confira a condição física."));
             return;
         }
         session_active = false;
@@ -389,14 +399,15 @@
             }
         }
         if (!has_record)
-            summary = "Execução interrompida · registro indisponível";
+            summary = bc_tr("Execução interrompida · registro indisponível");
         else if (failed)
             summary = *bc_record_verdict(current_record) ? bc_record_verdict(current_record)
-                                                         : "Medição reprovada";
+                                                         : bc_tr("Medição reprovada");
         else if (inconclusive)
-            summary = "Comparação inconclusiva";
+            summary = bc_tr("Comparação inconclusiva");
         if (!has_record || failed || inconclusive || std::strcmp(bc_str(end, "status"), "ok"))
-            summary = "Etapa " + std::to_string(session_index + 1) + " interrompida · " + summary;
+            summary = bc_tr("Etapa ") + std::to_string(session_index + 1) +
+                      bc_tr(" interrompida · ") + summary;
         else if (*bc_record_verdict(current_record))
             summary = bc_record_verdict(current_record);
         auto *step = json_object_array_get_idx(bc_get(session_record, "steps"), session_index);
@@ -455,7 +466,7 @@
                 auto *items = bc_get(bc_get(end, "data"), "checks");
                 for (size_t i = 0; i < json_object_array_length(items); i++) {
                     auto *item = json_object_array_get_idx(items, i);
-                    text << bc_str(item, "name") << " · " << bc_str(item, "status") << "\n"
+                    text << bc_str(item, "name") << " · " << bc_tr(bc_str(item, "status")) << "\n"
                          << bc_str(item, "detail") << "\n\n";
                 }
             }
@@ -463,12 +474,12 @@
             return true;
         }
         if (op == "report_pdf") {
-            set_status(ok ? "Relatório PDF exportado." : message);
-            history_note->copy_label(ok ? "Relatório PDF exportado." : message.c_str());
+            set_status(ok ? bc_tr("Relatório PDF exportado.") : message);
+            history_note->copy_label(ok ? bc_tr("Relatório PDF exportado.") : message.c_str());
             return true;
         }
         if (op == "plot_png" || op == "plot_csv") {
-            set_status(ok ? "Gráfico exportado." : message);
+            set_status(ok ? bc_tr("Gráfico exportado.") : message);
             return true;
         }
         if (op.rfind("backup_", 0) != 0)
@@ -484,23 +495,25 @@
             auto *data = bc_get(end, "data");
             backup_token = bc_str(data, "token");
             std::ostringstream text;
-            text << backup_path << "\n\nHistórico incluído: "
-                 << (json_object_get_boolean(bc_get(data, "history_included")) ? "sim" : "não")
-                 << "\nConflitos: " << bc_num(data, "conflicts") << "\n\n";
+            text << backup_path << bc_tr("\n\nHistórico incluído: ")
+                 << (json_object_get_boolean(bc_get(data, "history_included")) ? bc_tr("sim")
+                                                                               : bc_tr("não"))
+                 << bc_tr("\nConflitos: ") << bc_num(data, "conflicts") << "\n\n";
             auto *items = bc_get(data, "files");
             for (size_t i = 0; i < json_object_array_length(items); i++) {
                 auto *item = json_object_array_get_idx(items, i);
-                text << bc_str(item, "status") << " · " << bc_str(item, "path") << "\n";
+                text << bc_tr(bc_str(item, "status")) << " · " << bc_str(item, "path") << "\n";
             }
             backup_text.text(text.str().c_str());
         } else if (op == "backup_create")
-            backup_text.text(
+            backup_text.text(bc_tr(
                 "Backup criado. Inclui os cadastros salvos, calibrações e tema; o histórico segue "
-                "a opção escolhida. Pacotes executáveis são instalados separadamente.");
+                "a opção escolhida. Pacotes executáveis são instalados separadamente."));
         else {
             backup_token.clear();
-            backup_text.text("Restauração concluída. A cópia anterior está em restore-recovery-* "
-                             "na pasta de dados. Confira os cadastros antes de ensaiar.");
+            backup_text.text(
+                bc_tr("Restauração concluída. A cópia anterior está em restore-recovery-* "
+                      "na pasta de dados. Confira os cadastros antes de ensaiar."));
             cal_active_id.clear();
             if (profile)
                 load_board(board_id);
@@ -517,20 +530,20 @@
     }
 
     void make_workspace() {
-        tools_dialog = new Dialog(620, 454, "BPCB · Ferramentas");
+        tools_dialog = new Dialog(620, 454, bc_tr("BPCB · Ferramentas"));
         tools_dialog->size_range(620, 454);
         tools_dialog->minw = 620;
         tools_dialog->minh = 454;
-        auto *intro = label("Ferramentas da bancada", 23, true);
+        auto *intro = label(bc_tr("Ferramentas da bancada"), 23, true);
         rect(intro, 24, 20, 570, 36);
         Button **buttons[] = {&tool_prepare,  &tool_backup,       &tool_graph, &tool_pdf,
                               &tool_session,  &tool_history,      &tool_rigol, &tool_diagnostic,
                               &tool_recovery, &tool_communication};
-        const char *names[] = {"Preparação do ensaio", "Backup e restauração",
-                               "Gráficos da execução", "Exportar resultado em PDF",
-                               "Sessão guiada",        "Histórico e comparação",
-                               "Conexão com o Rigol",  "Diagnóstico técnico",
-                               "Recuperação",          "Comunicação da PCB"};
+        const char *names[] = {bc_tr("Preparação do ensaio"), bc_tr("Backup e restauração"),
+                               bc_tr("Gráficos da execução"), bc_tr("Exportar resultado em PDF"),
+                               bc_tr("Sessão guiada"),        bc_tr("Histórico e comparação"),
+                               bc_tr("Conexão com o Rigol"),  bc_tr("Diagnóstico técnico"),
+                               bc_tr("Recuperação"),          bc_tr("Comunicação da PCB")};
         for (int i = 0; i < 10; i++) {
             *buttons[i] = new Button(names[i]);
             rect(*buttons[i], 24 + (i % 2) * 294, 82 + (i / 2) * 66, 278, 46);
@@ -595,21 +608,22 @@
         };
         tools_dialog->on_layout = [] {};
         tools_dialog->end();
-        prepare_dialog = new Dialog(850, 620, "BPCB · Preparação");
+        prepare_dialog = new Dialog(850, 620, bc_tr("BPCB · Preparação"));
         prepare_dialog->minw = 720;
         prepare_dialog->minh = 500;
         prepare_dialog->size_range(720, 500);
         prepare_view = display(prepare_text);
-        prepare_check = new Button("Conferir agora", 1);
+        prepare_check = new Button(bc_tr("Conferir agora"), 1);
         prepare_check->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->run_preparation();
             },
             this);
-        prepare_text.text("Abra uma bancada e selecione o teste. Configure o Rigol no diálogo "
-                          "Rigol e escolha a calibração, se houver. Conferir agora verifica o "
-                          "software e o acesso aos dispositivos, sem acionar saídas.");
-        auto *close_prepare = new Button("Fechar");
+        prepare_text.text(
+            bc_tr("Abra uma bancada e selecione o teste. Configure o Rigol no diálogo "
+                  "Rigol e escolha a calibração, se houver. Conferir agora verifica o "
+                  "software e o acesso aos dispositivos, sem acionar saídas."));
+        auto *close_prepare = new Button(bc_tr("Fechar"));
         close_prepare->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->prepare_dialog->hide();
@@ -624,28 +638,28 @@
             prepare_dialog->hide();
         };
         prepare_dialog->end();
-        backup_dialog = new Dialog(900, 660, "BPCB · Backup e restauração");
+        backup_dialog = new Dialog(900, 660, bc_tr("BPCB · Backup e restauração"));
         backup_dialog->minw = 850;
         backup_dialog->minh = 600;
         backup_dialog->size_range(850, 600);
-        backup_history = new Check(24, 20, 400, 28, "Incluir histórico no backup");
+        backup_history = new Check(24, 20, 400, 28, bc_tr("Incluir histórico no backup"));
         backup_history->value(0);
         backup_history->labelsize(14);
-        backup_create = new Button("Criar backup");
-        backup_inspect = new Button("Abrir e conferir backup");
+        backup_create = new Button(bc_tr("Criar backup"));
+        backup_inspect = new Button(bc_tr("Abrir e conferir backup"));
         backup_policy = new Choice();
-        backup_policy->add("Manter dados atuais em conflito");
-        backup_policy->add("Substituir conflitos pelo backup");
+        backup_policy->add(bc_tr("Manter dados atuais em conflito"));
+        backup_policy->add(bc_tr("Substituir conflitos pelo backup"));
         backup_policy->value(0);
         backup_policy->textsize(14);
         backup_policy->box(input_box);
         backup_view = display(backup_text);
-        backup_text.text("O backup reúne cadastros salvos, calibrações e tema. O histórico é "
-                         "opcional. Para restaurar em outro computador, instale primeiro os "
-                         "pacotes .bancada compatíveis com o sistema; os executáveis não são "
-                         "copiados no backup. Confira os conflitos antes de Restaurar.");
-        backup_restore = new Button("Restaurar", 1);
-        auto *close_backup = new Button("Fechar");
+        backup_text.text(bc_tr("O backup reúne cadastros salvos, calibrações e tema. O histórico é "
+                               "opcional. Para restaurar em outro computador, instale primeiro os "
+                               "pacotes .bancada compatíveis com o sistema; os executáveis não são "
+                               "copiados no backup. Confira os conflitos antes de Restaurar."));
+        backup_restore = new Button(bc_tr("Restaurar"), 1);
+        auto *close_backup = new Button(bc_tr("Fechar"));
         backup_create->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->create_backup();
@@ -679,7 +693,7 @@
             backup_dialog->hide();
         };
         backup_dialog->end();
-        chart_dialog = new Dialog(950, 650, "BPCB · Gráficos");
+        chart_dialog = new Dialog(950, 650, bc_tr("BPCB · Gráficos"));
         chart_dialog->minw = 700;
         chart_dialog->minh = 480;
         chart_dialog->size_range(700, 480);
@@ -694,10 +708,10 @@
                     a->chart->select(a->chart_signal->text());
             },
             this);
-        auto *zoom_in = new Button("Zoom +"), *zoom_out = new Button("Zoom −"),
-             *fit = new Button("Visão completa");
-        chart_png = new Button("Exportar PNG");
-        chart_csv = new Button("Exportar CSV");
+        auto *zoom_in = new Button(bc_tr("Zoom +")), *zoom_out = new Button(bc_tr("Zoom −")),
+             *fit = new Button(bc_tr("Visão completa"));
+        chart_png = new Button(bc_tr("Exportar PNG"));
+        chart_csv = new Button(bc_tr("Exportar CSV"));
         zoom_in->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->chart->zoom(.65);
@@ -723,8 +737,8 @@
                 static_cast<App *>(v)->export_chart(false);
             },
             this);
-        auto *chart_note = label("Última execução · até 3.000 pontos por sinal, em memória. "
-                                 "Iniciar outro ensaio limpa o gráfico.",
+        auto *chart_note = label(bc_tr("Última execução · até 3.000 pontos por sinal, em memória. "
+                                       "Iniciar outro ensaio limpa o gráfico."),
                                  13);
         chart_dialog->on_layout = [this, chart_note, zoom_in, zoom_out, fit] {
             int w = chart_dialog->w(), h = chart_dialog->h();
@@ -741,7 +755,7 @@
             chart_dialog->hide();
         };
         chart_dialog->end();
-        comparison_dialog = new Dialog(880, 620, "BPCB · Comparação de ensaios");
+        comparison_dialog = new Dialog(880, 620, bc_tr("BPCB · Comparação de ensaios"));
         comparison_dialog->minw = 700;
         comparison_dialog->minh = 480;
         comparison_dialog->size_range(700, 480);
@@ -753,28 +767,28 @@
             comparison_dialog->hide();
         };
         comparison_dialog->end();
-        session_dialog = new Dialog(920, 680, "BPCB · Sessão guiada");
+        session_dialog = new Dialog(920, 680, bc_tr("BPCB · Sessão guiada"));
         session_dialog->minw = 850;
         session_dialog->minh = 600;
         session_dialog->size_range(850, 600);
         auto *session_intro =
-            label("Selecione os ensaios. Cada etapa exige preparação e início pelo operador. "
-                  "Falha, cancelamento ou resultado fora da faixa encerra a sequência.",
+            label(bc_tr("Selecione os ensaios. Cada etapa exige preparação e início pelo operador. "
+                        "Falha, cancelamento ou resultado fora da faixa encerra a sequência."),
                   14);
         session_choices = new Fl_Check_Browser(0, 0, 100, 100);
         session_choices->textsize(14);
         session_view = display(session_text);
-        session_begin = new Button("Criar sessão");
-        session_next = new Button("Preparar próxima", 1);
-        session_end = new Button("Encerrar sessão", 2);
-        session_pdf = new Button("Exportar PDF");
+        session_begin = new Button(bc_tr("Criar sessão"));
+        session_next = new Button(bc_tr("Preparar próxima"), 1);
+        session_end = new Button(bc_tr("Encerrar sessão"), 2);
+        session_pdf = new Button(bc_tr("Exportar PDF"));
         session_pdf->callback(
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
                 a->export_pdf_record(a->session_record, "BPCB-sessao.pdf");
             },
             this);
-        auto *close_session = new Button("Fechar");
+        auto *close_session = new Button(bc_tr("Fechar"));
         session_begin->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->begin_session();

@@ -1,4 +1,4 @@
-# Comunicação avançada · BPCB 0.16.4
+# Comunicação avançada · BPCB 0.17.0
 
 As funções abaixo estão disponíveis desde 0.14.0. Para testar o editor sem
 um dispositivo, siga o [exemplo de quadro UART](../HOW_TO_USE.md).

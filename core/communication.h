@@ -71,6 +71,11 @@ extern "C" {
 /* Manual tools. Storage occurs only through an explicit save/export call. */
 int bc_comm_profiles_validate(json_object *profiles, bc_error *e);
 json_object *bc_comm_profiles(const char *root, bc_error *e);
+
+/* Códigos estruturados para a confirmação, sem depender do texto do erro. */
+enum { BC_PROFILE_EXISTS = -2 };
+
+int bc_comm_profile_create(const char *root, const char *name, json_object *config, bc_error *e);
 int bc_comm_profile_save(const char *root, const char *name, json_object *config, int replace,
                          bc_error *e);
 int bc_comm_profile_delete(const char *root, const char *name, bc_error *e);

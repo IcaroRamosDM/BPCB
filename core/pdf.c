@@ -41,7 +41,8 @@ json_object *bc_render_document(const char *root, const char *id, const char *na
     PopplerDocument *doc = uri ? poppler_document_new_from_file(uri, NULL, &error) : NULL;
     g_free(uri);
     if (!doc) {
-        bc_fail(e, "Nao foi possivel ler o PDF: %s", error ? error->message : "erro de leitura");
+        bc_fail(e, "Nao foi possivel ler o PDF: %s",
+                error ? error->message : bc_tr("erro de leitura"));
         g_clear_error(&error);
         goto done;
     }

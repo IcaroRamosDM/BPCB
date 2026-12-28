@@ -31,12 +31,12 @@ static json_object *known_places(void) {
     if (!home)
         home = g_get_home_dir();
 #endif
-    add_place(places, "Pasta pessoal", home);
+    add_place(places, bc_tr("Pasta pessoal"), home);
     if (home) {
         const char *folders[] = {"Downloads", "Documentos", "Documents", "Área de Trabalho",
                                  "Desktop"};
-        const char *labels[] = {"Downloads", "Documentos", "Documents", "Área de Trabalho",
-                                "Desktop"};
+        const char *labels[] = {bc_tr("Downloads"), bc_tr("Documentos"), bc_tr("Documents"),
+                                bc_tr("Área de Trabalho"), "Desktop"};
         char path[4096];
         for (unsigned i = 0; i < sizeof folders / sizeof folders[0]; i++)
             if (!bc_path(path, sizeof path, home, folders[i], NULL))
@@ -51,8 +51,8 @@ static json_object *known_places(void) {
             add_place(places, drive, drive);
         }
 #else
-    add_place(places, "Arquivos do Linux", "/");
-    add_place(places, "Windows (C:)", "/mnt/c");
+    add_place(places, bc_tr("Arquivos do Linux"), "/");
+    add_place(places, bc_tr("Windows (C:)"), "/mnt/c");
 #endif
     return places;
 }

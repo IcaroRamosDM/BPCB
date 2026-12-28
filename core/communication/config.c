@@ -76,8 +76,8 @@ json_object *bc_comm_catalog(void) {
     for (unsigned i = 0; i < sizeof catalog / sizeof *catalog; i++) {
         json_object *o = json_object_new_object(), *b = json_object_new_array();
         string(o, "id", catalog[i].id);
-        string(o, "label", catalog[i].label);
-        string(o, "wiring", catalog[i].wiring);
+        string(o, "label", bc_tr(catalog[i].label));
+        string(o, "wiring", bc_tr(catalog[i].wiring));
         const char *names[] = {"i2c", "spi", "uart", "jtag"};
         for (unsigned k = 0; k < 4; k++)
             if (supports(catalog[i].id, names[k]))

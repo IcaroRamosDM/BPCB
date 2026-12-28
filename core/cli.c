@@ -4,6 +4,7 @@
 #include "lab.h"
 #include "workbench.h"
 #include <signal.h>
+#include <glib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,18 @@ static int communication_cancelled(void *context) {
 }
 
 int main(int argc, char **argv) {
+    bc_language_environment();
+    if (argc > 1 && !strcmp(argv[1], "--lang")) {
+        bc_language selected;
+        if (argc < 3 || !bc_language_parse(argv[2], &selected)) {
+            fputs(bc_tr("Idioma inválido. Use pt-BR, en ou es.\n"), stderr);
+            return 2;
+        }
+        bc_language_start(selected);
+        g_setenv("BPCB_LANG", bc_language_code(selected), TRUE);
+        argv += 2;
+        argc -= 2;
+    }
 #ifndef _WIN32
     signal(SIGPIPE, SIG_IGN);
 #endif
@@ -362,7 +375,9 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc < 4) {
-        fprintf(stderr,
+        fprintf(
+            stderr,
+            bc_tr(
                 "Uso: bancada-core pack PASTA ARQUIVO | inspect ARQUIVO | boot RAIZ SEMENTE | "
                 "install RAIZ PACOTE | run RAIZ PCB TESTE [CONFIG_JSON] | report-record "
                 "RESULTADO_JSON SAIDA_PDF | comm-catalog | comm-list | comm-probe CONFIG_JSON | "
@@ -371,7 +386,7 @@ int main(int argc, char **argv) {
                 "PEDIDO_JSON | openocd-run PEDIDO_JSON | lab-catalog | firmware-plan PEDIDO_JSON | "
                 "firmware-run PEDIDO_JSON | replay CAPTURA_JSON OPERACAO_JSON [FALHA_JSON] | "
                 "replay-import CAPTURA_JSON | qualify-plan CONFIG_JSON PROCEDIMENTO | "
-                "qualify-assess PLANO_JSON RESPOSTAS_JSON\n");
+                "qualify-assess PLANO_JSON RESPOSTAS_JSON\n"));
         return 1;
     }
     const char *op = argv[1], *root = argv[2], *id = "", *path = argv[3];

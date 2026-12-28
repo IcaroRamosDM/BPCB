@@ -26,6 +26,7 @@ static void worker_event(const char *type, const char *text) {
 }
 
 static json_object *worker_begin(void) {
+    bc_language_environment();
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);

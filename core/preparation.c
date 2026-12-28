@@ -17,9 +17,10 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
                         int (*cancel)(void *), void *context, bc_error *e) {
     json_object *result = json_object_new_object(), *checks = json_object_new_array();
     json_object_object_add(result, "checks", checks);
-    check(checks, "Escopo", "informação",
-          "Conferência de software e acesso aos instrumentos. Não aciona saídas, não mede descarga "
-          "e não aprova a montagem.");
+    check(checks, bc_tr("Escopo"), "informação",
+          bc_tr("Conferência de software e acesso aos instrumentos. Não aciona saídas, não mede "
+                "descarga "
+                "e não aprova a montagem."));
     if (*board) {
         char folder[4096];
         bc_error local = {{0}};
@@ -28,21 +29,21 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
         if (stored)
             json_object_put(stored);
         if (!profile)
-            check(checks, "Bancada", "problema", local.text);
+            check(checks, bc_tr("Bancada"), "problema", local.text);
         else {
             char text[500];
-            snprintf(text, sizeof text, "%s · revisão %s · pacote %s · BPCB %s",
+            snprintf(text, sizeof text, bc_tr("%s · revisão %s · pacote %s · BPCB %s"),
                      bc_str(profile, "pcb"), bc_str(profile, "revision"),
                      bc_str(profile, "version"), BC_VERSION);
-            check(checks, "Bancada selecionada", "conferido", text);
+            check(checks, bc_tr("Bancada selecionada"), "conferido", text);
             int integrity = bc_verify(profile, folder, &local);
-            check(checks, "Integridade do pacote", integrity ? "problema" : "conferido",
-                  integrity ? local.text : "Arquivos conferidos com o manifesto instalado.");
+            check(checks, bc_tr("Integridade do pacote"), integrity ? "problema" : "conferido",
+                  integrity ? local.text : bc_tr("Arquivos conferidos com o manifesto instalado."));
             const char *cal_id = bc_str(values, "calibration_id");
             if (!*cal_id)
-                check(checks, "Calibração", "atenção",
-                      "Nenhum perfil selecionado. Se necessário, selecione a placa física no "
-                      "diálogo Calibração.");
+                check(checks, bc_tr("Calibração"), "atenção",
+                      bc_tr("Nenhum perfil selecionado. Se necessário, selecione a placa física no "
+                            "diálogo Calibração."));
             else {
                 local.text[0] = 0;
                 json_object *cal = bc_cal_load(root, board, cal_id, &local);
@@ -57,10 +58,10 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
                 int invalid = !cal || !test ||
                               strcmp(bc_str(cal, "revision"), bc_str(profile, "revision")) ||
                               bc_cal_check(cal, bc_get(profile, "components"), vref, &local);
-                check(checks, "Calibração", invalid ? "problema" : "conferido",
+                check(checks, bc_tr("Calibração"), invalid ? "problema" : "conferido",
                       invalid ? (local.text[0] ? local.text
-                                               : "Selecione um teste com referência ADC para "
-                                                 "conferir a calibração.")
+                                               : bc_tr("Selecione um teste com referência ADC para "
+                                                       "conferir a calibração."))
                               : cal_id);
                 if (cal)
                     json_object_put(cal);
@@ -68,8 +69,8 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
             json_object_put(profile);
         }
     } else
-        check(checks, "Bancada", "atenção",
-              "Abra uma bancada para conferir versão, integridade e calibração.");
+        check(checks, bc_tr("Bancada"), "atenção",
+              bc_tr("Abra uma bancada para conferir versão, integridade e calibração."));
     if (cancel && cancel(context)) {
         json_object_put(result);
         bc_fail(e, "Conferência cancelada.");
@@ -78,7 +79,7 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
     bc_error communication_error = {{0}};
     json_object *selected = bc_get(values, "communication"),
                 *connection = bc_comm_probe(selected, cancel, context, &communication_error);
-    check(checks, "Comunicação da PCB", connection ? "conferido" : "problema",
+    check(checks, bc_tr("Comunicação da PCB"), connection ? "conferido" : "problema",
           connection ? bc_str(connection, "scope") : communication_error.text);
     if (connection) {
         json_object_object_add(result, "communication", connection);
@@ -90,10 +91,11 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
         json_object *test = profile ? bc_test(profile, bc_str(values, "test_id")) : NULL;
         if (test && !strcmp(bc_str(test, "mode"), "hardware")) {
             json_object *resolved = bc_comm_resolve(profile, test, selected, &local);
-            check(checks, "Adaptador e procedimento", resolved ? "conferido" : "problema",
-                  resolved ? "Barramento e capacidades declaradas são compatíveis. A conferência "
-                             "física das conexões continua necessária."
-                           : local.text);
+            check(checks, bc_tr("Adaptador e procedimento"), resolved ? "conferido" : "problema",
+                  resolved
+                      ? bc_tr("Barramento e capacidades declaradas são compatíveis. A conferência "
+                              "física das conexões continua necessária.")
+                      : local.text);
             if (resolved)
                 json_object_put(resolved);
         }
@@ -103,7 +105,7 @@ json_object *bc_prepare(const char *root, const char *board, json_object *values
     const char *endpoint = bc_str(values, "rigol_endpoint");
     if (!*endpoint || !strcmp(endpoint, "tcp://"))
         check(checks, "Rigol", "não configurado",
-              "Abra Rigol e informe IP/porta ou o dispositivo USBTMC.");
+              bc_tr("Abra Rigol e informe IP/porta ou o dispositivo USBTMC."));
     else {
         bc_error local = {{0}};
         json_object *scope = bc_rigol_read(endpoint, "identify", cancel, context, &local);

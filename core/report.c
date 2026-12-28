@@ -53,7 +53,7 @@ static void page(report *r) {
     cairo_move_to(r->cr, 40, 43);
     cairo_show_text(r->cr, r->heading);
     char footer[100];
-    snprintf(footer, sizeof footer, "BPCB %s  |  Página %u", BC_VERSION, r->page);
+    snprintf(footer, sizeof footer, bc_tr("BPCB %s  |  Página %u"), BC_VERSION, r->page);
     cairo_set_source_rgb(r->cr, 0.38, 0.4, 0.44);
     font(r, 9, 0);
     cairo_move_to(r->cr, 40, 812);
@@ -100,14 +100,14 @@ static void line(report *r, const char *text, int title) {
 }
 
 static const char *status_name(const char *s) {
-    return !strcmp(s, "ok")          ? "Concluído"
-           : !strcmp(s, "error")     ? "Falhou"
-           : !strcmp(s, "cancelled") ? "Interrompido"
-                                     : "Incompleto";
+    return !strcmp(s, "ok")          ? bc_tr("Concluído")
+           : !strcmp(s, "error")     ? bc_tr("Falhou")
+           : !strcmp(s, "cancelled") ? bc_tr("Interrompido")
+                                     : bc_tr("Incompleto");
 }
 
 static void pair(report *r, const char *label, const char *value) {
-    char *s = g_strdup_printf("%s: %s", label, value && *value ? value : "Não informado");
+    char *s = g_strdup_printf("%s: %s", label, value && *value ? value : bc_tr("Não informado"));
     line(r, s, 0);
     g_free(s);
 }
@@ -120,14 +120,14 @@ static int record_valid(json_object *record, int plots, bc_error *e) {
 }
 
 static void connection_report(report *r, json_object *connection, double actual_hz) {
-    pair(r, "Adaptador", bc_str(connection, "adapter"));
-    pair(r, "Barramento", bc_str(connection, "bus"));
-    pair(r, "Caminho/porta", bc_str(connection, "device"));
-    pair(r, "Série", bc_str(connection, "serial"));
+    pair(r, bc_tr("Adaptador"), bc_str(connection, "adapter"));
+    pair(r, bc_tr("Barramento"), bc_str(connection, "bus"));
+    pair(r, bc_tr("Caminho/porta"), bc_str(connection, "device"));
+    pair(r, bc_tr("Série"), bc_str(connection, "serial"));
     char setting[256];
     if (!strcmp(bc_str(connection, "bus"), "uart"))
         snprintf(setting, sizeof setting,
-                 "%.0f baud; %.0f bits; paridade %s; %.0f stop; fluxo %s; DTR %s; RTS %s",
+                 bc_tr("%.0f baud; %.0f bits; paridade %s; %.0f stop; fluxo %s; DTR %s; RTS %s"),
                  bc_num(connection, "baud"), bc_num(connection, "data_bits"),
                  bc_str(connection, "parity"), bc_num(connection, "stop_bits"),
                  bc_str(connection, "flow_control"),
@@ -135,30 +135,30 @@ static void connection_report(report *r, json_object *connection, double actual_
                  json_object_get_boolean(bc_get(connection, "rts")) ? "1" : "0");
     else if (!strcmp(bc_str(connection, "bus"), "spi"))
         snprintf(setting, sizeof setting,
-                 "Clock solicitado %.0f Hz; timeout %.0f ms; modo SPI %.0f; CS %s%.0f",
+                 bc_tr("Clock solicitado %.0f Hz; timeout %.0f ms; modo SPI %.0f; CS %s%.0f"),
                  bc_num(connection, "frequency_hz"), bc_num(connection, "timeout_ms"),
                  bc_num(connection, "spi_mode"),
                  !strcmp(bc_str(connection, "adapter"), "ch347") ? "" : "AD",
                  bc_num(connection, "chip_select"));
     else
-        snprintf(setting, sizeof setting, "Clock solicitado %.0f Hz; timeout %.0f ms",
+        snprintf(setting, sizeof setting, bc_tr("Clock solicitado %.0f Hz; timeout %.0f ms"),
                  bc_num(connection, "frequency_hz"), bc_num(connection, "timeout_ms"));
     if (!strcmp(bc_str(connection, "adapter"), "ch347") && bc_num(connection, "ch347_mode") == 2 &&
         !strcmp(bc_str(connection, "bus"), "uart"))
-        snprintf(
-            setting, sizeof setting,
-            "%.0f baud; 8 bits; paridade %s; %.0f stop; linhas de modem não configuradas via HID",
-            bc_num(connection, "baud"), bc_str(connection, "parity"),
-            bc_num(connection, "stop_bits"));
-    pair(r, "Configuração", setting);
+        snprintf(setting, sizeof setting,
+                 bc_tr("%.0f baud; 8 bits; paridade %s; %.0f stop; linhas de modem não "
+                       "configuradas via HID"),
+                 bc_num(connection, "baud"), bc_str(connection, "parity"),
+                 bc_num(connection, "stop_bits"));
+    pair(r, bc_tr("Configuração"), setting);
     if (!strcmp(bc_str(connection, "adapter"), "ch347")) {
         snprintf(setting, sizeof setting, "M%.0f%s", bc_num(connection, "ch347_mode"),
                  bc_num(connection, "ch347_mode") == 2 ? " (HID)" : "");
-        pair(r, "Modo CH347T", setting);
+        pair(r, bc_tr("Modo CH347T"), setting);
     }
     if (actual_hz > 0) {
-        snprintf(setting, sizeof setting, "%.0f Hz (configurado; não medido)", actual_hz);
-        pair(r, "Clock efetivo", setting);
+        snprintf(setting, sizeof setting, bc_tr("%.0f Hz (configurado; não medido)"), actual_hz);
+        pair(r, bc_tr("Clock efetivo"), setting);
     }
 }
 
@@ -167,34 +167,35 @@ static void acquisition_report(report *r, json_object *event) {
     if (!a)
         return;
     if (*bc_str(a, "channel"))
-        pair(r, "Canal", bc_str(a, "channel"));
+        pair(r, bc_tr("Canal"), bc_str(a, "channel"));
     if (*bc_str(op, "kind")) {
         if (*bc_str(op, "device"))
-            pair(r, "Componente", bc_str(op, "device"));
+            pair(r, bc_tr("Componente"), bc_str(op, "device"));
         if (*bc_str(op, "metric"))
-            pair(r, "Grandeza", bc_str(op, "metric"));
+            pair(r, bc_tr("Grandeza"), bc_str(op, "metric"));
         if (*bc_str(op, "protocol"))
-            pair(r, "Protocolo", bc_str(op, "protocol"));
-        pair(r, "Resposta válida", json_object_get_boolean(bc_get(a, "matched")) ? "Sim" : "Não");
+            pair(r, bc_tr("Protocolo"), bc_str(op, "protocol"));
+        pair(r, bc_tr("Resposta válida"),
+             json_object_get_boolean(bc_get(a, "matched")) ? bc_tr("Sim") : bc_tr("Não"));
         if (*bc_str(a, "message"))
-            pair(r, "Detalhe", bc_str(a, "message"));
+            pair(r, bc_tr("Detalhe"), bc_str(a, "message"));
         const char *fields[] = {"transmitted", "received"},
-                   *labels[] = {"Bytes enviados", "Bytes recebidos"};
+                   *labels[] = {bc_tr("Bytes enviados"), bc_tr("Bytes recebidos")};
         for (unsigned i = 0; i < 2; i++)
             if (*bc_str(a, fields[i])) {
                 const char *v = bc_str(a, fields[i]);
                 char bounded[440];
                 snprintf(bounded, sizeof bounded, "%.384s%s", v,
-                         strlen(v) > 384 ? " … (ver JSON para os demais bytes)" : "");
+                         strlen(v) > 384 ? bc_tr(" … (ver JSON para os demais bytes)") : "");
                 pair(r, labels[i], bounded);
             }
         if (json_object_get_boolean(bc_get(a, "requires_visual_confirmation")))
-            line(r, "O ACK do display exige conferência visual do operador.", 0);
+            line(r, bc_tr("O ACK do display exige conferência visual do operador."), 0);
         if (!strcmp(bc_str(a, "simulation_source"), "author-declared"))
-            line(r, "Valor de exemplo declarado pelo autor; sem leitura física.", 0);
+            line(r, bc_tr("Valor de exemplo declarado pelo autor; sem leitura física."), 0);
         if (bc_get(a, "hardware_accessed") &&
             !json_object_get_boolean(bc_get(a, "hardware_accessed")))
-            line(r, "Reprodução offline de captura; sem acesso a hardware.", 0);
+            line(r, bc_tr("Reprodução offline de captura; sem acesso a hardware."), 0);
     }
 }
 
@@ -202,24 +203,27 @@ static void write_record(report *r, json_object *record, int include_plots) {
     json_object *who = bc_get(record, "identity"), *snap = bc_get(record, "snapshot");
     char local[128];
     bc_local_time(bc_str(record, "started_at"), local, sizeof local);
-    line(r, bc_str(bc_get(snap, "test_definition"), "title"), 1);
-    pair(r, "Data local", local);
-    pair(r, "Início UTC", bc_str(record, "started_at"));
-    pair(r, "Executor do ensaio", bc_str(record, "bpcb_version"));
-    pair(r, "Bancada", bc_str(record, "board_id"));
-    pair(r, "Revisão", bc_str(snap, "revision"));
-    pair(r, "Pacote", bc_str(snap, "version"));
-    pair(r, "Placa física", bc_str(who, "physical_board"));
-    pair(r, "Dispositivo", bc_str(who, "device"));
-    pair(r, "Operador", bc_str(who, "operator"));
+    line(r,
+         bc_example_text(bc_str(record, "board_id"),
+                         bc_str(bc_get(snap, "test_definition"), "title")),
+         1);
+    pair(r, bc_tr("Data local"), local);
+    pair(r, bc_tr("Início UTC"), bc_str(record, "started_at"));
+    pair(r, bc_tr("Executor do ensaio"), bc_str(record, "bpcb_version"));
+    pair(r, bc_tr("Bancada"), bc_str(record, "board_id"));
+    pair(r, bc_tr("Revisão"), bc_str(snap, "revision"));
+    pair(r, bc_tr("Pacote"), bc_str(snap, "version"));
+    pair(r, bc_tr("Placa física"), bc_str(who, "physical_board"));
+    pair(r, bc_tr("Dispositivo"), bc_str(who, "device"));
+    pair(r, bc_tr("Operador"), bc_str(who, "operator"));
     if (*bc_record_verdict(record)) {
-        pair(r, "Veredito", bc_record_verdict(record));
-        pair(r, "Etapa", bc_str(bc_get(record, "byte_summary"), "step_id"));
-        pair(r, "Critério de bytes", bc_str(bc_get(record, "byte_summary"), "criterion"));
+        pair(r, bc_tr("Veredito"), bc_record_verdict(record));
+        pair(r, bc_tr("Etapa"), bc_str(bc_get(record, "byte_summary"), "step_id"));
+        pair(r, bc_tr("Critério de bytes"), bc_str(bc_get(record, "byte_summary"), "criterion"));
     }
-    pair(r, "Execução", status_name(bc_str(record, "status")));
+    pair(r, bc_tr("Execução"), status_name(bc_str(record, "status")));
     line(r, bc_str(record, "message"), 0);
-    line(r, "Medições e critérios", 1);
+    line(r, bc_tr("Medições e critérios"), 1);
     json_object *events = bc_get(record, "events");
     unsigned measurements = 0;
     for (size_t i = 0; i < json_object_array_length(events); i++) {
@@ -232,17 +236,17 @@ static void write_record(report *r, json_object *record, int include_plots) {
                             bc_num(event, "value"), bc_str(event, "unit"));
         line(r, text, 0);
         g_free(text);
-        pair(r, "Origem", bc_str(event, "source"));
+        pair(r, bc_tr("Origem"), bc_str(event, "source"));
         if (*bc_str(event, "criterion"))
-            pair(r, "Critério", bc_str(event, "criterion"));
+            pair(r, bc_tr("Critério"), bc_str(event, "criterion"));
         if (bc_get(event, "received_bytes")) {
             if (bc_get(event, "transmitted_bytes"))
-                pair(r, "Bytes transmitidos", bc_str(event, "transmitted_bytes"));
+                pair(r, bc_tr("Bytes transmitidos"), bc_str(event, "transmitted_bytes"));
             if (bc_get(event, "expected_bytes"))
-                pair(r, "Bytes esperados", bc_str(event, "expected_bytes"));
-            pair(r, "Bytes recebidos", bc_str(event, "received_bytes"));
+                pair(r, bc_tr("Bytes esperados"), bc_str(event, "expected_bytes"));
+            pair(r, bc_tr("Bytes recebidos"), bc_str(event, "received_bytes"));
             if (bc_get(event, "mask_bytes"))
-                pair(r, "Máscara", bc_str(event, "mask_bytes"));
+                pair(r, bc_tr("Máscara"), bc_str(event, "mask_bytes"));
         }
         acquisition_report(r, event);
         r->y += 5;
@@ -250,25 +254,25 @@ static void write_record(report *r, json_object *record, int include_plots) {
     if (!measurements)
         line(r,
              json_object_get_boolean(bc_get(record, "events_truncated"))
-                 ? "Detalhes das medições indisponíveis neste registro parcial."
-                 : "Nenhuma medição concluída foi registrada.",
+                 ? bc_tr("Detalhes das medições indisponíveis neste registro parcial.")
+                 : bc_tr("Nenhuma medição concluída foi registrada."),
              0);
     json_object *connection = bc_get(snap, "communication");
     if (connection) {
-        line(r, "Comunicação utilizada", 1);
+        line(r, bc_tr("Comunicação utilizada"), 1);
         if (bc_num(connection, "api") == 2) {
             json_object *channels = bc_get(connection, "channels"),
                         *clocks = bc_get(snap, "communication_actual_hz");
             if (json_object_is_type(channels, json_type_object)) {
                 json_object_object_foreach(channels, id, config) {
-                    pair(r, "Canal", id);
+                    pair(r, bc_tr("Canal"), id);
                     connection_report(r, config, bc_num(clocks, id));
                 }
             }
         } else
             connection_report(r, connection, bc_num(snap, "communication_actual_hz"));
     }
-    line(r, "Condições do ensaio", 1);
+    line(r, bc_tr("Condições do ensaio"), 1);
     json_object *params = bc_get(snap, "parameters"),
                 *definitions = bc_get(bc_get(snap, "test_definition"), "parameters");
     if (json_object_is_type(params, json_type_object)) {
@@ -279,7 +283,7 @@ static void write_record(report *r, json_object *record, int include_plots) {
                  i++) {
                 json_object *d = json_object_array_get_idx(definitions, i);
                 if (!strcmp(key, bc_str(d, "id"))) {
-                    label = bc_str(d, "label");
+                    label = bc_example_text(bc_str(record, "board_id"), bc_str(d, "label"));
                     unit = bc_str(d, "unit");
                     break;
                 }
@@ -297,18 +301,18 @@ static void write_record(report *r, json_object *record, int include_plots) {
         }
     }
     json_object *cal = bc_get(snap, "calibration");
-    pair(r, "Calibração",
-         *bc_str(cal, "physical_id") ? bc_str(cal, "physical_id") : "Sem calibração");
+    pair(r, bc_tr("Calibração"),
+         *bc_str(cal, "physical_id") ? bc_str(cal, "physical_id") : bc_tr("Sem calibração"));
     if (cal)
-        pair(r, "Data da calibração", bc_str(cal, "updated"));
-    line(r, "Componentes utilizados", 1);
+        pair(r, bc_tr("Data da calibração"), bc_str(cal, "updated"));
+    line(r, bc_tr("Componentes utilizados"), 1);
     json_object *components = bc_get(snap, "components");
     if (json_object_is_type(components, json_type_object)) {
         json_object_object_foreach(components, key, value) {
             pair(r, key, json_object_get_string(value));
         }
     }
-    line(r, "Conferências e observações", 1);
+    line(r, bc_tr("Conferências e observações"), 1);
     const char *reply_unit = "";
     for (size_t i = 0; i < json_object_array_length(events); i++) {
         json_object *event = json_object_array_get_idx(events, i);
@@ -317,21 +321,23 @@ static void write_record(report *r, json_object *record, int include_plots) {
             reply_unit = bc_str(event, "unit");
         } else if (!strcmp(bc_str(event, "type"), "operator_reply")) {
             char text[180];
-            const char *answer =
-                json_object_get_boolean(bc_get(event, "accepted")) ? "Confirmado" : "Recusado";
+            const char *answer = json_object_get_boolean(bc_get(event, "accepted"))
+                                     ? bc_tr("Confirmado")
+                                     : bc_tr("Recusado");
             if (bc_get(event, "value"))
-                snprintf(text, sizeof text, "%s | Leitura: %.9g %s", answer, bc_num(event, "value"),
-                         reply_unit);
+                snprintf(text, sizeof text, bc_tr("%s | Leitura: %.9g %s"), answer,
+                         bc_num(event, "value"), reply_unit);
             else
                 snprintf(text, sizeof text, "%s", answer);
             line(r, text, 0);
         }
     }
     if (json_object_get_boolean(bc_get(record, "events_truncated")))
-        line(r, "Registro parcial: limite de eventos atingido.", 0);
+        line(r, bc_tr("Registro parcial: limite de eventos atingido."), 0);
     line(r,
-         "Conclusão de execução e comparação de medidas não equivalem à aprovação global da PCB. "
-         "Resultados de simulação não validam a montagem física.",
+         bc_tr("Conclusão de execução e comparação de medidas não equivalem à aprovação global da "
+               "PCB. "
+               "Resultados de simulação não validam a montagem física."),
          0);
     json_object *plot = bc_get(record, "plot");
     if (include_plots && plot) {
@@ -342,8 +348,11 @@ static void write_record(report *r, json_object *record, int include_plots) {
             bc_plot_draw(r->cr, json_object_array_get_idx(series, i), NULL, 40, r->y, 515, 280);
             r->y += 295;
         }
-        line(r, "Gráficos: amostras retidas em memória. Não substituem a captura do osciloscópio.",
-             0);
+        line(
+            r,
+            bc_tr(
+                "Gráficos: amostras retidas em memória. Não substituem a captura do osciloscópio."),
+            0);
     }
 }
 
@@ -366,17 +375,18 @@ int bc_report_pdf(json_object *record, const char *destination, bc_error *e) {
     if (fd < 0)
         return bc_fail(e, "Escolha um arquivo PDF novo: %s.", strerror(errno));
     report r = {.fd = fd,
-                .heading = session ? "BPCB | Relatório da sessão" : "BPCB | Relatório de ensaio"};
+                .heading = session ? bc_tr("BPCB | Relatório da sessão")
+                                   : bc_tr("BPCB | Relatório de ensaio")};
     cairo_surface_t *surface = cairo_pdf_surface_create_for_stream(output, &r, 595, 842);
     r.cr = cairo_create(surface);
     page(&r);
     if (session) {
         char local[128];
         bc_local_time(bc_str(record, "started_at"), local, sizeof local);
-        line(&r, "Resumo da sessão guiada", 1);
-        pair(&r, "Bancada", bc_str(record, "board_id"));
-        pair(&r, "Início local", local);
-        pair(&r, "Estado", bc_str(record, "state"));
+        line(&r, bc_tr("Resumo da sessão guiada"), 1);
+        pair(&r, bc_tr("Bancada"), bc_str(record, "board_id"));
+        pair(&r, bc_tr("Início local"), local);
+        pair(&r, bc_tr("Estado"), bc_str(record, "state"));
         for (size_t i = 0; i < json_object_array_length(steps); i++) {
             json_object *step = json_object_array_get_idx(steps, i);
             char *row = g_strdup_printf("%u. %s - %s", (unsigned)(i + 1), bc_str(step, "title"),
@@ -384,19 +394,21 @@ int bc_report_pdf(json_object *record, const char *destination, bc_error *e) {
             line(&r, row, 0);
             g_free(row);
             if (!bc_get(step, "record"))
-                line(&r, "Sem resultado: etapa pendente ou não executada.", 0);
+                line(&r, bc_tr("Sem resultado: etapa pendente ou não executada."), 0);
         }
-        line(&r,
-             "Relatório solicitado pelo operador. Etapas pendentes não equivalem a aprovadas. A "
-             "sessão não reinicia automaticamente ensaios interrompidos.",
-             0);
+        line(
+            &r,
+            bc_tr(
+                "Relatório solicitado pelo operador. Etapas pendentes não equivalem a aprovadas. A "
+                "sessão não reinicia automaticamente ensaios interrompidos."),
+            0);
         for (size_t i = 0; i < json_object_array_length(steps); i++) {
             json_object *step = json_object_array_get_idx(steps, i), *item = bc_get(step, "record");
             if (!item)
                 continue;
             page(&r);
             char label[220];
-            snprintf(label, sizeof label, "Etapa %u - %.180s", (unsigned)(i + 1),
+            snprintf(label, sizeof label, bc_tr("Etapa %u - %.180s"), (unsigned)(i + 1),
                      bc_str(step, "title"));
             line(&r, label, 1);
             write_record(&r, item, plots);
@@ -444,26 +456,27 @@ json_object *bc_compare_records(json_object *left, json_object *right, bc_error 
     json_object_object_add(result, "rows", rows);
     json_object *a = bc_get(left, "snapshot"), *b = bc_get(right, "snapshot");
     const char *fields[] = {"parameters", "calibration", "components", "version"};
-    const char *labels[] = {"Parâmetros diferentes.", "Calibrações diferentes.",
-                            "Componentes diferentes.", "Versões de pacote diferentes."};
+    const char *labels[] = {bc_tr("Parâmetros diferentes."), bc_tr("Calibrações diferentes."),
+                            bc_tr("Componentes diferentes."),
+                            bc_tr("Versões de pacote diferentes.")};
     for (size_t i = 0; i < 4; i++)
         if (!json_object_equal(bc_get(a, fields[i]), bc_get(b, fields[i])))
             json_object_array_add(notes, json_object_new_string(labels[i]));
     const char *device_a = bc_str(bc_get(left, "identity"), "device"),
                *device_b = bc_str(bc_get(right, "identity"), "device");
     if (!*device_a || !*device_b || strcmp(device_a, device_b))
-        json_object_array_add(
-            notes, json_object_new_string("Identificação do dispositivo ausente ou diferente; "
-                                          "confira se são ensaios do mesmo dispositivo."));
+        json_object_array_add(notes, json_object_new_string(
+                                         bc_tr("Identificação do dispositivo ausente ou diferente; "
+                                               "confira se são ensaios do mesmo dispositivo.")));
     const char *pcb_a = bc_str(bc_get(left, "identity"), "physical_board"),
                *pcb_b = bc_str(bc_get(right, "identity"), "physical_board");
     if (!*pcb_a || !*pcb_b || strcmp(pcb_a, pcb_b))
-        json_object_array_add(
-            notes, json_object_new_string("Identificação da placa física ausente ou diferente."));
+        json_object_array_add(notes, json_object_new_string(bc_tr(
+                                         "Identificação da placa física ausente ou diferente.")));
     if (strcmp(bc_str(left, "status"), "ok") || strcmp(bc_str(right, "status"), "ok"))
         json_object_array_add(
-            notes,
-            json_object_new_string("Uma execução falhou, foi interrompida ou está incompleta."));
+            notes, json_object_new_string(
+                       bc_tr("Uma execução falhou, foi interrompida ou está incompleta.")));
     json_object *ma = measure_map(left), *mb = measure_map(right);
     json_object_object_foreach(ma, key, x) {
         json_object *y = bc_get(mb, key);
@@ -486,6 +499,6 @@ json_object *bc_compare_records(json_object *left, json_object *right, bc_error 
     if (!json_object_array_length(rows))
         json_object_array_add(
             notes, json_object_new_string(
-                       "Não há medições com o mesmo nome e unidade nos dois registros."));
+                       bc_tr("Não há medições com o mesmo nome e unidade nos dois registros.")));
     return result;
 }

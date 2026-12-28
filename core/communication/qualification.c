@@ -61,36 +61,40 @@ json_object *bc_qualification_plan(json_object *config, const char *procedure, b
     text(r, "fingerprint", digest);
     g_free(digest);
     json_object_object_add(r, "checks", checks);
-    check(checks, "model_revision", "Modelo/revisão e pinagem conferidos no manual do módulo",
+    check(checks, "model_revision",
+          bc_tr("Modelo/revisão e pinagem conferidos no manual do módulo"), "boolean");
+    check(checks, "connections", bc_tr("GND, pinos, pull-ups e polaridade conferidos"), "boolean");
+    check(checks, "levels", bc_tr("Tensão lógica/alimentação compatível com PCB e adaptador"),
           "boolean");
-    check(checks, "connections", "GND, pinos, pull-ups e polaridade conferidos", "boolean");
-    check(checks, "levels", "Tensão lógica/alimentação compatível com PCB e adaptador", "boolean");
-    check(checks, "native_os", "Sistema e driver usados no ensaio identificados", "text");
+    check(checks, "native_os", bc_tr("Sistema e driver usados no ensaio identificados"), "text");
     if (!strcmp(procedure, "uart_loopback"))
-        check(checks, "functional", "Loopback TX–RX com resposta exata A5 5A 00 FF", "evidence");
-    if (!strcmp(procedure, "spi_loopback")) {
-        check(checks, "functional", "Loopback MOSI–MISO com resposta exata A5 5A 00 FF",
+        check(checks, "functional", bc_tr("Loopback TX–RX com resposta exata A5 5A 00 FF"),
               "evidence");
-        check(checks, "timing", "CPOL/CPHA/CS e clock conferidos com instrumento", "boolean");
+    if (!strcmp(procedure, "spi_loopback")) {
+        check(checks, "functional", bc_tr("Loopback MOSI–MISO com resposta exata A5 5A 00 FF"),
+              "evidence");
+        check(checks, "timing", bc_tr("CPOL/CPHA/CS e clock conferidos com instrumento"),
+              "boolean");
     }
     if (!strcmp(procedure, "i2c_component")) {
-        check(checks, "functional",
-              "Componente de modelo/endereço conhecido devolveu identificação/medida coerente",
-              "evidence");
+        check(
+            checks, "functional",
+            bc_tr("Componente de modelo/endereço conhecido devolveu identificação/medida coerente"),
+            "evidence");
         check(checks, "known_component",
-              "Modelo e endereço do periférico confirmados, sem inferir por ACK", "boolean");
+              bc_tr("Modelo e endereço do periférico confirmados, sem inferir por ACK"), "boolean");
     }
     if (!strcmp(procedure, "jtag_chain")) {
-        check(checks, "functional", "Cadeia JTAG identificada sem TDO fixo/truncamento",
+        check(checks, "functional", bc_tr("Cadeia JTAG identificada sem TDO fixo/truncamento"),
               "evidence");
-        check(checks, "known_chain", "Quantidade e IDs conferidos com documentação da placa",
+        check(checks, "known_chain", bc_tr("Quantidade e IDs conferidos com documentação da placa"),
               "boolean");
     }
 
     text(r, "status", "pending");
     text(r, "scope",
-         "Roteiro por dispositivo/modo. Registro do operador, sem certificação elétrica "
-         "automática. Simulação, PTY e Xvfb não qualificam hardware.");
+         bc_tr("Roteiro por dispositivo/modo. Registro do operador, sem certificação elétrica "
+               "automática. Simulação, PTY e Xvfb não qualificam hardware."));
     return r;
 }
 

@@ -238,7 +238,7 @@ namespace {
             if (!*value() && Fl::focus() != this) {
                 fl_font(FL_HELVETICA, 14);
                 fl_color(p.muted);
-                fl_draw("Buscar componente ou valor...", x() + 12, y(), w() - 24, h(),
+                fl_draw(bc_tr("Buscar componente ou valor..."), x() + 12, y(), w() - 24, h(),
                         FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
             }
         }
@@ -444,7 +444,7 @@ namespace {
 #include "support.inc"
 #include "workbench.inc"
 
-        App() {
+        explicit App(const char *override_code) {
             win.xclass("bpcb");
             const char *data = getenv("BANCADA_HOME");
             const char *xdg = getenv("XDG_DATA_HOME");
@@ -459,11 +459,11 @@ namespace {
             wchar_t module[32768];
             DWORD count = GetModuleFileNameW(nullptr, module, 32768);
             if (!count || count >= 32768)
-                throw std::runtime_error("Caminho do aplicativo indisponível");
+                throw std::runtime_error(bc_tr("Caminho do aplicativo indisponível"));
             char *encoded = g_utf16_to_utf8(reinterpret_cast<gunichar2 *>(module), -1, nullptr,
                                             nullptr, nullptr);
             if (!encoded)
-                throw std::runtime_error("Caminho inválido");
+                throw std::runtime_error(bc_tr("Caminho inválido"));
             bindir = fs::u8path(encoded).parent_path().u8string();
             g_free(encoded);
             if (fs::exists(fs::u8path(bindir + "/../fonts/fonts.conf")))
@@ -475,6 +475,17 @@ namespace {
             bc_error e = {{0}};
             bc_mkdirs(root.c_str(), &e);
             auto pref = bc_read_json((root + "/ui.json").c_str(), &e);
+            bc_language_parse(bc_str(pref, "language"), &preferred_language);
+            bc_language startup = preferred_language;
+            bc_language_parse(override_code, &startup);
+            bc_language_start(startup);
+            // Os trabalhadores internos herdam o idioma, sem alterações no protocolo de dados.
+            g_setenv("BPCB_LANG", bc_language_code(startup), TRUE);
+            win.copy_label(bc_tr("BPCB · Bancada de PCBs"));
+            fl_yes = bc_tr("Sim");
+            fl_no = bc_tr("Não");
+            fl_cancel = bc_tr("Cancelar");
+            fl_close = bc_tr("Fechar");
             bool is_dark = pref && json_object_get_boolean(bc_get(pref, "dark"));
             if (pref)
                 json_object_put(pref);
@@ -490,6 +501,7 @@ namespace {
 #endif
             win.begin();
             header_bg = new ShellBar(true);
+            make_language_controls();
             mark = new BenchMark();
             back_btn = new Button("←");
             back_btn->labelsize(23);
@@ -500,11 +512,11 @@ namespace {
                 },
                 this);
             brand = label("BPCB", 23, true);
-            app_label = label("Bancada de testes de placas", 13);
-            theme = new Button(dark ? "Tema: escuro" : "Tema: claro");
-            install = new Button("Instalar bancada");
-            export_btn = new Button("Exportar");
-            home_btn = new Button("Bancadas");
+            app_label = label(bc_tr("Bancada de testes de placas"), 13);
+            theme = new Button(dark ? bc_tr("Tema: escuro") : bc_tr("Tema: claro"));
+            install = new Button(bc_tr("Instalar bancada"));
+            export_btn = new Button(bc_tr("Exportar"));
+            home_btn = new Button(bc_tr("Bancadas"));
             theme->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->toggle_theme();
@@ -537,19 +549,20 @@ namespace {
             canvas->box(FL_FLAT_BOX);
             canvas->resizable(nullptr);
             home = new Fl_Group(0, 0, 10, 10);
-            home_section = label("BANCADAS", 12, true);
-            home_title = label("Selecione a placa", 30, true);
-            home_description = label(
-                "Escolha a placa e a revisão para acessar os testes, as conexões e os documentos.",
-                15);
+            home_section = label(bc_tr("BANCADAS"), 12, true);
+            home_title = label(bc_tr("Selecione a placa"), 30, true);
+            home_description = label(bc_tr("Escolha a placa e a revisão para acessar os testes, as "
+                                           "conexões e os documentos."),
+                                     15);
             home_card = card();
-            home_card_title = label("Abrir uma bancada", 20, true);
+            home_card_title = label(bc_tr("Abrir uma bancada"), 20, true);
             step_ids = {new StepNumber("01"), new StepNumber("02"), new StepNumber("03")};
-            step_hints = {label("Use o arquivo .bancada exportado pelo BPCB Studio."),
-                          label("Clique em “Instalar bancada” e confira a origem do pacote."),
-                          label("Escolha a placa e a revisão para acessar os testes.")};
-            pcb_label = label("PLACA", 12, true);
-            revision_label = label("REVISÃO", 12, true);
+            step_hints = {
+                label(bc_tr("Use o arquivo .bancada exportado pelo BPCB Studio.")),
+                label(bc_tr("Clique em “Instalar bancada” e confira a origem do pacote.")),
+                label(bc_tr("Escolha a placa e a revisão para acessar os testes."))};
+            pcb_label = label(bc_tr("PLACA"), 12, true);
+            revision_label = label(bc_tr("REVISÃO"), 12, true);
             pcb = new Choice();
             pcb->box(input_box);
             pcb->textsize(15);
@@ -561,7 +574,7 @@ namespace {
                     static_cast<App *>(v)->revisions();
                 },
                 this);
-            open_board = new Button("Abrir bancada", 3);
+            open_board = new Button(bc_tr("Abrir bancada"), 3);
             open_board->callback(
                 [](Fl_Widget *, void *v) {
                     auto *a = static_cast<App *>(v);
@@ -570,7 +583,7 @@ namespace {
                         a->load_board(a->revision_ids[static_cast<std::size_t>(n)]);
                 },
                 this);
-            auto *history_home = new Button("Histórico");
+            auto *history_home = new Button(bc_tr("Histórico"));
             history_home->resize(0, 0, 125, 36);
             history_home->callback(
                 [](Fl_Widget *, void *v) {
@@ -587,20 +600,20 @@ namespace {
                 },
                 this);
             home_rigol = rigol_home;
-            tools_open = new Button("Ferramentas");
+            tools_open = new Button(bc_tr("Ferramentas"));
             tools_open->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_tools();
                 },
                 this);
-            home_lab = new Button("Laboratório");
+            home_lab = new Button(bc_tr("Laboratório"));
             home_lab->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_lab();
                 },
                 this);
-            home_note = label("Recebeu uma bancada de um colega? Use “Instalar bancada” para "
-                              "adicionar o arquivo .bancada.",
+            home_note = label(bc_tr("Recebeu uma bancada de um colega? Use “Instalar bancada” para "
+                                    "adicionar o arquivo .bancada."),
                               13);
             home->end();
             work = new Fl_Group(0, 0, 10, 10);
@@ -612,13 +625,13 @@ namespace {
             tests->type(Fl_Scroll::VERTICAL);
             tests->box(FL_NO_BOX);
             tests->end();
-            mount_btn = new Button("Componentes");
-            docs_btn = new Button("Documentação");
+            mount_btn = new Button(bc_tr("Componentes"));
+            docs_btn = new Button(bc_tr("Documentação"));
             for (auto *page : {mount_btn, docs_btn}) {
                 page->navigation = true;
                 page->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
             }
-            results_btn = new Button("Resultados");
+            results_btn = new Button(bc_tr("Resultados"));
             mount_btn->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->page("mount");
@@ -634,19 +647,19 @@ namespace {
                     static_cast<App *>(v)->page("results");
                 },
                 this);
-            cal_btn = new Button("Calibração");
+            cal_btn = new Button(bc_tr("Calibração"));
             cal_btn->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_calibration();
                 },
                 this);
-            history_open = new Button("Histórico");
+            history_open = new Button(bc_tr("Histórico"));
             history_open->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_history();
                 },
                 this);
-            rigol_open = new Button("Ferramentas");
+            rigol_open = new Button(bc_tr("Ferramentas"));
             rigol_open->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_tools();
@@ -654,13 +667,13 @@ namespace {
                 this);
             for (auto *button : {cal_btn, rigol_open, results_btn, history_open})
                 button->labelsize(12);
-            lab_work = new Button("Laboratório");
+            lab_work = new Button(bc_tr("Laboratório"));
             lab_work->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_lab();
                 },
                 this);
-            guide_work = new Button("Preparar teste…");
+            guide_work = new Button(bc_tr("Preparar teste…"));
             guide_work->callback(
                 [](Fl_Widget *, void *v) {
                     static_cast<App *>(v)->show_preparation_guide();
@@ -669,30 +682,30 @@ namespace {
             sidebar->end();
             content = new Fl_Group(0, 0, 10, 10);
             test_page = new Fl_Group(0, 0, 10, 10);
-            test_badge = label("ENSAIO", 12, true);
+            test_badge = label(bc_tr("ENSAIO"), 12, true);
             test_title = label("", 27, true);
             purpose = label("", 14);
             body = new Fl_Scroll(0, 0, 10, 10);
             body->type(Fl_Scroll::VERTICAL);
             body->box(FL_NO_BOX);
             config_card = card();
-            config_title = label("Configuração", 17, true);
+            config_title = label(bc_tr("Configuração"), 17, true);
             fields_scroll = new Fl_Scroll(0, 0, 10, 10);
             fields_scroll->type(Fl_Scroll::VERTICAL);
             fields_scroll->end();
             expected_card = card();
-            expected_title = label("Valores esperados", 17, true);
+            expected_title = label(bc_tr("Valores esperados"), 17, true);
             expected_display = display(expected);
             instructions_card = card();
-            instructions_title = label("Conexões e orientações", 17, true);
+            instructions_title = label(bc_tr("Conexões e orientações"), 17, true);
             instructions_display = new Guide();
             availability = label("", 13);
             body->end();
             test_page->end();
             mount_page = new Fl_Group(0, 0, 10, 10);
-            mount_title = label("Valores dos componentes", 27, true);
-            mount_note = label("Informe o valor realmente montado. Resistores e capacitores "
-                               "aparecem aqui; os cálculos usam os novos valores.",
+            mount_title = label(bc_tr("Valores dos componentes"), 27, true);
+            mount_note = label(bc_tr("Informe o valor realmente montado. Resistores e capacitores "
+                                     "aparecem aqui; os cálculos usam os novos valores."),
                                14);
             filter = new SearchInput();
             filter->box(input_box);
@@ -703,7 +716,7 @@ namespace {
                 },
                 this);
             components = new Grid();
-            components->headers = {"COMPONENTE", "VALOR MONTADO", "DESCRIÇÃO"};
+            components->headers = {bc_tr("COMPONENTE"), bc_tr("VALOR MONTADO"), bc_tr("DESCRIÇÃO")};
             components->wrapped_column = 2;
             components->update();
             components->callback(
@@ -714,7 +727,7 @@ namespace {
                         a->select_component(a->components->callback_row());
                 },
                 this);
-            edit_label = label("Selecione um componente", 13);
+            edit_label = label(bc_tr("Selecione um componente"), 13);
             edit = new CommitInput(0, 0, 100, 38);
             edit->box(input_box);
             edit->textsize(15);
@@ -724,7 +737,7 @@ namespace {
                     static_cast<App *>(v)->edit_component();
                 },
                 this);
-            description_label = label("Descrição · Shift+Enter para nova linha", 13);
+            description_label = label(bc_tr("Descrição · Shift+Enter para nova linha"), 13);
             description = new CommitEditor(0, 0, 100, 80);
             description->box(input_box);
             description->textsize(14);
@@ -734,7 +747,7 @@ namespace {
                     static_cast<App *>(v)->edit_component();
                 },
                 this);
-            save_mount = new Button("Salvar valores", 1);
+            save_mount = new Button(bc_tr("Salvar valores"), 1);
             save_mount->callback(
                 [](Fl_Widget *, void *v) {
                     auto *a = static_cast<App *>(v);
@@ -745,26 +758,26 @@ namespace {
                 this);
             mount_page->end();
             docs_page = new Fl_Group(0, 0, 10, 10);
-            docs_title = label("Documentação", 27, true);
-            docs_note = label("Esquemático e desenhos da PCB incluídos nesta bancada.", 14);
+            docs_title = label(bc_tr("Documentação"), 27, true);
+            docs_note = label(bc_tr("Esquemático e desenhos da PCB incluídos nesta bancada."), 14);
             docs_scroll = new Fl_Scroll(0, 0, 10, 10);
             docs_scroll->type(Fl_Scroll::VERTICAL);
             docs_scroll->end();
             docs_page->end();
             results_page = new Fl_Group(0, 0, 10, 10);
-            results_title = label("Resultados", 27, true);
-            review_results = new Button("Ver critérios…");
+            results_title = label(bc_tr("Resultados"), 27, true);
+            review_results = new Button(bc_tr("Ver critérios…"));
             review_results->callback(
                 [](Fl_Widget *, void *ctx) {
                     auto *a = static_cast<App *>(ctx);
                     a->show_review(a->current_record);
                 },
                 this);
-            results_note = label("Nenhuma medição realizada.", 14);
+            results_note = label(bc_tr("Nenhuma medição realizada."), 14);
             result_details = label("", 13);
             measurements = new Grid();
-            measurements->headers = {"SINAL / RESULTADO", "VALOR", "UNIDADE", "COMPARAÇÃO",
-                                     "CRITÉRIO"};
+            measurements->headers = {bc_tr("SINAL / RESULTADO"), bc_tr("VALOR"), bc_tr("UNIDADE"),
+                                     bc_tr("COMPARAÇÃO"), bc_tr("CRITÉRIO")};
             measurements->update();
             results_page->end();
             content->end();
@@ -773,9 +786,9 @@ namespace {
             canvas->end();
             viewport->end();
             footer_bg = new ShellBar(false);
-            status = label("Carregando suas bancadas…", 13);
+            status = label(bc_tr("Carregando suas bancadas…"), 13);
             status->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
-            record_enabled = new Check(0, 0, 200, 24, "Guardar resultado");
+            record_enabled = new Check(0, 0, 200, 24, bc_tr("Guardar resultado"));
             record_enabled->labelsize(13);
             record_enabled->value(0);
             record_enabled->callback(
@@ -783,7 +796,7 @@ namespace {
                     static_cast<App *>(v)->history_controls();
                 },
                 this);
-            record_setup = new Button("Identificação");
+            record_setup = new Button(bc_tr("Identificação"));
             record_setup->labelsize(11);
             record_setup->callback(
                 [](Fl_Widget *, void *v) {
@@ -792,8 +805,8 @@ namespace {
                     a->record_dialog->show();
                 },
                 this);
-            start = new Button("Iniciar teste", 1);
-            stop = new Button("Parar teste", 2);
+            start = new Button(bc_tr("Iniciar teste"), 1);
+            stop = new Button(bc_tr("Parar teste"), 2);
             start->callback(
                 [](Fl_Widget *, void *v) {
                     auto *a = static_cast<App *>(v);
@@ -809,7 +822,7 @@ namespace {
                 [](Fl_Widget *, void *v) {
                     auto *a = static_cast<App *>(v);
                     bc_job_cancel(a->job);
-                    a->set_status("Parada solicitada. Estado físico não confirmado.");
+                    a->set_status(bc_tr("Parada solicitada. Estado físico não confirmado."));
                 },
                 this);
             win.end();
@@ -822,11 +835,12 @@ namespace {
                     if (a->running) {
                         a->close_after = true;
                         bc_job_cancel(a->job);
-                        a->set_status("Encerrando a rotina. Estado físico não confirmado.");
+                        a->set_status(bc_tr("Encerrando a rotina. Estado físico não confirmado."));
                     } else
                         a->close_windows();
                 },
                 this);
+            make_help();
             make_picker();
             make_confirmation();
             make_document();
@@ -848,6 +862,8 @@ namespace {
         }
 
         ~App() {
+            help_reading->buffer(nullptr);
+            delete help_dialog;
             destroy_review();
             destroy_support();
             destroy_lab();
@@ -899,6 +915,7 @@ namespace {
 
         void close_windows() {
             Popover::dismiss();
+            help_dialog->hide();
             communication_dialog->hide();
             ct_dialog->hide();
             lx_dialog->hide();
@@ -934,7 +951,7 @@ namespace {
 
         void toggle_theme() {
             set_palette(!dark);
-            theme->copy_label(dark ? "Tema: escuro" : "Tema: claro");
+            theme->copy_label(dark ? bc_tr("Tema: escuro") : bc_tr("Tema: claro"));
             style_main_window();
 
             skin(picker);
@@ -953,12 +970,7 @@ namespace {
                 skin(ct_dialog);
             if (lx_dialog)
                 skin(lx_dialog);
-            json_object *v = json_object_new_object();
-            json_object_object_add(v, "dark", json_object_new_boolean(dark));
-            bc_error e = {{0}};
-            if (bc_write_json((root + "/ui.json").c_str(), v, &e) < 0)
-                set_status(e.text);
-            json_object_put(v);
+            save_preferences(preferred_language);
         }
 
         void refresh() {
@@ -973,6 +985,7 @@ namespace {
             enable(install, !busy && !picking());
             enable(export_btn, !busy && profile && work->visible());
             enable(home_btn, !busy && work->visible());
+            enable(language, !busy && !running && !session_active && !recovery_blocked);
             enable(pcb, !busy && !pcb_names.empty());
             enable(revision, !busy && !revision_ids.empty());
             enable(open_board, !busy && !revision_ids.empty());
@@ -988,9 +1001,11 @@ namespace {
                                                   !result_test.empty())) &&
                               work->visible() && !picking() &&
                               json_object_get_boolean(bc_get(test, "enabled")));
-            set_label(start, view == "results" ? "Repetir teste" : "Iniciar teste");
+            set_label(start, view == "results" ? bc_tr("Repetir teste") : bc_tr("Iniciar teste"));
             enable(stop, running);
             if (home->visible()) {
+                language->show();
+                help_button->show();
                 export_btn->hide();
                 home_btn->hide();
                 start->hide();
@@ -998,6 +1013,8 @@ namespace {
                 record_enabled->hide();
                 record_setup->hide();
             } else {
+                language->hide();
+                help_button->hide();
                 export_btn->show();
                 home_btn->show();
                 start->show();
@@ -1139,17 +1156,19 @@ namespace {
             const int button_y = 21;
             rect(theme, physical_w - pad - 138, button_y, 138, 36);
             rect(install, physical_w - pad - 326, button_y, 176, 36);
+            rect(language, physical_w - pad - 492, button_y, 154, 36);
+            rect(help_button, physical_w - pad - 542, button_y, 38, 36);
             rect(export_btn, physical_w - pad - 432, button_y, 94, 36);
             rect(home_btn, physical_w - pad - 542, button_y, 98, 36);
-            if (physical_w < (landing ? 668 : 936))
+            if (physical_w < (landing ? 852 : 936))
                 app_label->hide();
             else
                 app_label->show();
-            if (!landing && physical_w < 790)
+            if (physical_w < (landing ? 730 : 790))
                 brand->hide();
             else
                 brand->show();
-            if (!landing && physical_w < 700)
+            if (physical_w < (landing ? 640 : 700))
                 mark->hide();
             else
                 mark->show();
@@ -1283,14 +1302,14 @@ namespace {
                                extra.c_str(), values);
             if (!job) {
                 busy = running = false;
-                set_status("Não foi possível iniciar a operação.");
+                set_status(bc_tr("Não foi possível iniciar a operação."));
                 refresh();
                 return;
             }
             if (op != "run")
-                set_status(op == "boot"   ? "Carregando bancadas…"
-                           : op == "save" ? "Salvando componentes…"
-                                          : "Processando pacote…");
+                set_status(op == "boot"   ? bc_tr("Carregando bancadas…")
+                           : op == "save" ? bc_tr("Salvando componentes…")
+                                          : bc_tr("Processando pacote…"));
             watch_job(job, timer, this);
             refresh();
         }
@@ -1327,9 +1346,10 @@ namespace {
                     result_snapshot =
                         json_object_to_json_string_ext(profile, JSON_C_TO_STRING_PLAIN);
                     std::ostringstream s;
-                    s << bc_str(profile, "pcb") << " · " << bc_str(profile, "revision")
-                      << " · pacote " << bc_str(profile, "version") << "\n"
-                      << bc_str(event, "message");
+                    s << bc_example_text(board_id.c_str(), bc_str(profile, "pcb")) << " · "
+                      << bc_str(profile, "revision") << bc_tr(" · pacote ")
+                      << bc_str(profile, "version") << "\n"
+                      << bc_example_text(board_id.c_str(), bc_str(event, "message"));
                     json_object *params = bc_get(last_snapshot, "parameters");
                     auto *parameter_nodes = bc_get(test, "parameters");
                     bool first = true;
@@ -1338,21 +1358,22 @@ namespace {
                         auto *value = bc_get(params, bc_str(node, "id"));
                         if (!value)
                             continue;
-                        s << (first ? "\n" : " · ") << bc_str(node, "label") << ": "
+                        s << (first ? "\n" : " · ")
+                          << bc_example_text(board_id.c_str(), bc_str(node, "label")) << ": "
                           << json_object_get_double(value) << " " << bc_str(node, "unit");
                         first = false;
                     }
                     if (*bc_str(bc_get(last_snapshot, "calibration"), "physical_id"))
-                        s << "\nCalibração da placa: "
+                        s << bc_tr("\nCalibração da placa: ")
                           << bc_str(bc_get(last_snapshot, "calibration"), "physical_id");
                     auto *connection = bc_get(last_snapshot, "communication");
                     if (connection) {
                         if (bc_num(connection, "api") == 2) {
-                            s << "\nComunicação: "
+                            s << bc_tr("\nComunicação: ")
                               << json_object_object_length(bc_get(connection, "channels"))
-                              << " canais (detalhes no relatório/JSON)";
+                              << bc_tr(" canais (detalhes no relatório/JSON)");
                         } else
-                            s << "\nComunicação: " << bc_str(connection, "adapter") << " · "
+                            s << bc_tr("\nComunicação: ") << bc_str(connection, "adapter") << " · "
                               << bc_str(connection, "bus") << " · " << bc_str(connection, "device");
                     }
                     result_details->copy_label(s.str().c_str());
@@ -1391,7 +1412,7 @@ namespace {
         void finish(json_object *end) {
             const auto op = operation;
             bool ok = end && !strcmp(bc_str(end, "status"), "ok");
-            std::string message = end ? bc_str(end, "message") : "Operação incompleta.";
+            std::string message = end ? bc_str(end, "message") : bc_tr("Operação incompleta.");
             support_log(op, end);
             if (lx_finished(op, end, ok, message))
                 return;
@@ -1427,20 +1448,22 @@ namespace {
                     if (!detail.empty())
                         summary += " · " + detail;
                     if (!ok)
-                        summary += "\nExecução interrompida. Confira a etapa e os critérios.";
+                        summary +=
+                            bc_tr("\nExecução interrompida. Confira a etapa e os critérios.");
                     if (json_object_get_boolean(bc_get(current_record, "events_truncated")))
-                        summary += " Histórico parcial.";
+                        summary += bc_tr(" Histórico parcial.");
                 } else
-                    summary = ok ? "Leituras desta execução. Cada comparação vale para o critério "
-                                   "indicado."
-                                 : "Execução interrompida ou falhou. Leituras parciais não validam "
-                                   "o teste.";
+                    summary =
+                        ok ? bc_tr("Leituras desta execução. Cada comparação vale para o critério "
+                                   "indicado.")
+                           : bc_tr("Execução interrompida ou falhou. Leituras parciais não validam "
+                                   "o teste.");
                 results_note->copy_label(summary.c_str());
                 if (*bc_str(end, "history_error"))
-                    set_status(std::string("ATENÇÃO: resultado não foi salvo. ") +
+                    set_status(std::string(bc_tr("ATENÇÃO: resultado não foi salvo. ")) +
                                bc_str(end, "history_error"));
                 else if (*bc_str(end, "history_id"))
-                    set_status(std::string(status->label()) + " · Histórico salvo.");
+                    set_status(std::string(status->label()) + bc_tr(" · Histórico salvo."));
                 page("results");
                 session_finished(end);
                 if (close_after)
@@ -1458,15 +1481,16 @@ namespace {
             if (op == "calibration_list") {
                 calibration_list_received(bc_get(end, "data"));
                 set_status(cal_active_id.empty()
-                               ? "Calibrações carregadas. Selecione a placa física."
-                               : "Calibração em uso: " + cal_active_id);
+                               ? bc_tr("Calibrações carregadas. Selecione a placa física.")
+                               : bc_tr("Calibração em uso: ") + cal_active_id);
                 return;
             }
             if (op == "calibration_save") {
                 auto *cal = bc_get(end, "data");
                 cal_active_id = bc_str(cal, "physical_id");
-                set_label(cal_note,
-                          ("Calibração salva e em uso nesta sessão: " + cal_active_id).c_str());
+                set_label(
+                    cal_note,
+                    (bc_tr("Calibração salva e em uso nesta sessão: ") + cal_active_id).c_str());
                 update_preview();
                 launch("calibration_list", "");
                 return;
@@ -1477,12 +1501,13 @@ namespace {
                 boards = bc_clone(bc_get(end, "data"));
                 rebuild_boards();
                 set_status(pcb_names.empty()
-                               ? "Nenhuma bancada instalada. Nenhum teste em execução."
-                               : "Bancadas carregadas. Nenhum teste em execução.");
+                               ? bc_tr("Nenhuma bancada instalada. Nenhum teste em execução.")
+                               : bc_tr("Bancadas carregadas. Nenhum teste em execução."));
                 recovery_guard();
                 if (recovery_blocked) {
-                    set_status("Restauração pendente. Confira Ferramentas > Recuperação antes de "
-                               "ensaiar.");
+                    set_status(
+                        bc_tr("Restauração pendente. Confira Ferramentas > Recuperação antes de "
+                              "ensaiar."));
                     show_recovery();
                     return;
                 }
@@ -1499,14 +1524,14 @@ namespace {
                 launch("list", "");
             } else if (op == "save") {
                 mount_changed = false;
-                set_status("Componentes e parâmetros salvos.");
+                set_status(bc_tr("Componentes e parâmetros salvos."));
             } else if (op == "export") {
                 if (picking())
                     restore_picker_origin();
-                set_status(
-                    "Bancada exportada com montagem, parâmetros, documentos e rotinas nativas.");
+                set_status(bc_tr(
+                    "Bancada exportada com montagem, parâmetros, documentos e rotinas nativas."));
             } else if (op == "document")
-                set_status("Documento enviado ao leitor de PDF.");
+                set_status(bc_tr("Documento enviado ao leitor de PDF."));
         }
 
         void rebuild_boards() {
@@ -1517,18 +1542,21 @@ namespace {
                 std::string name = bc_str(m, "pcb");
                 if (std::find(pcb_names.begin(), pcb_names.end(), name) == pcb_names.end()) {
                     pcb_names.push_back(name);
-                    pcb->add(name.c_str());
+                    pcb->add(bc_example_text(bc_str(m, "id"), name.c_str()));
                 }
             }
             bool empty = pcb_names.empty();
 
-            home_section->copy_label(empty ? "PRIMEIROS PASSOS" : "BANCADAS");
-            home_title->copy_label(empty ? "Prepare sua bancada" : "Selecione a placa");
-            home_card_title->copy_label(empty ? "Como instalar a primeira bancada"
-                                              : "Abrir uma bancada");
+            home_section->copy_label(empty ? bc_tr("PRIMEIROS PASSOS") : bc_tr("BANCADAS"));
+            home_title->copy_label(empty ? bc_tr("Prepare sua bancada")
+                                         : bc_tr("Selecione a placa"));
+            home_card_title->copy_label(empty ? bc_tr("Como instalar a primeira bancada")
+                                              : bc_tr("Abrir uma bancada"));
             home_description->copy_label(
-                empty ? "A bancada reúne os testes, as conexões e os documentos de uma placa."
-                      : "Confira a revisão antes de abrir os testes, as conexões e os documentos.");
+                empty
+                    ? bc_tr("A bancada reúne os testes, as conexões e os documentos de uma placa.")
+                    : bc_tr("Confira a revisão antes de abrir os testes, as conexões e os "
+                            "documentos."));
             install->kind = empty ? 3 : 0;
             install->redraw();
             // Uma lista vazia não oferece uma escolha válida. Os atalhos continuam disponíveis.
@@ -1597,9 +1625,8 @@ namespace {
             for (auto &row : cal_points)
                 for (auto *i : row)
                     i->value("");
-            set_label(
-                cal_note,
-                "Nenhum perfil selecionado. Selecione a placa física para usar uma calibração.");
+            set_label(cal_note, bc_tr("Nenhum perfil selecionado. Selecione a placa física para "
+                                      "usar uma calibração."));
             profile = m;
             test = nullptr;
             navigation.clear();
@@ -1609,11 +1636,11 @@ namespace {
             mount_changed = false;
             edit_ref.clear();
             edit->value("");
-            edit_label->copy_label("Selecione um componente");
-            board_name->copy_label(bc_str(m, "pcb"));
-            board_name->labelsize(std::string(bc_str(m, "pcb")).size() > 22 ? 14 : 18);
+            edit_label->copy_label(bc_tr("Selecione um componente"));
+            board_name->copy_label(bc_example_text(bc_str(m, "id"), bc_str(m, "pcb")));
+            board_name->labelsize(std::string(board_name->label()).size() > 22 ? 14 : 18);
             std::string rev =
-                std::string(bc_str(m, "revision")) + "\nPacote " + bc_str(m, "version");
+                std::string(bc_str(m, "revision")) + bc_tr("\nPacote ") + bc_str(m, "version");
             board_version->copy_label(rev.c_str());
             tests->clear();
             test_buttons.clear();
@@ -1623,8 +1650,10 @@ namespace {
             for (std::size_t i = 0; i < json_object_array_length(a); i++) {
                 auto *t = json_object_array_get_idx(a, i);
                 listed_tests.push_back(t);
-                auto *button = new Button(!strcmp(bc_str(t, "id"), "adc") ? "Leitura dos canais ADC"
-                                                                          : bc_str(t, "title"));
+                auto *button =
+                    new Button(!strcmp(bc_str(t, "id"), "adc")
+                                   ? bc_tr("Leitura dos canais ADC")
+                                   : bc_example_text(board_id.c_str(), bc_str(t, "title")));
                 button->labelsize(14);
                 button->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
                 button->navigation = true;
@@ -1681,7 +1710,7 @@ namespace {
             tests->color(p.panel);
             layout();
             refresh();
-            set_status("Bancada carregada. Nenhum teste em execução.");
+            set_status(bc_tr("Bancada carregada. Nenhum teste em execução."));
         }
 
         void remember_page() {
@@ -1722,12 +1751,12 @@ namespace {
             body->scroll_to(0, 0);
             fields_scroll->scroll_to(0, 0);
             test = t;
-            test_title->copy_label(bc_str(t, "title"));
-            purpose->copy_label(bc_str(t, "purpose"));
-            test_badge->copy_label(!strcmp(bc_str(t, "mode"), "simulation")
-                                       ? "SIMULAÇÃO · SEM HARDWARE"
-                                   : !strcmp(bc_str(t, "group"), "diagnostics") ? "DIAGNÓSTICO"
-                                                                                : "ENSAIO");
+            test_title->copy_label(bc_example_text(board_id.c_str(), bc_str(t, "title")));
+            purpose->copy_label(bc_example_text(board_id.c_str(), bc_str(t, "purpose")));
+            test_badge->copy_label(
+                !strcmp(bc_str(t, "mode"), "simulation")     ? bc_tr("SIMULAÇÃO · SEM HARDWARE")
+                : !strcmp(bc_str(t, "group"), "diagnostics") ? bc_tr("DIAGNÓSTICO")
+                                                             : bc_tr("ENSAIO"));
             for (std::size_t i = 0; i < listed_tests.size(); i++)
                 test_buttons[i]->selected = listed_tests[i] == t;
             fields_scroll->clear();
@@ -1736,7 +1765,7 @@ namespace {
             auto *a = bc_get(t, "parameters");
             for (std::size_t i = 0; i < json_object_array_length(a); i++) {
                 auto *n = json_object_array_get_idx(a, i);
-                std::string text = bc_str(n, "label");
+                std::string text = bc_example_text(board_id.c_str(), bc_str(n, "label"));
                 if (*bc_str(n, "unit"))
                     text += " (" + std::string(bc_str(n, "unit")) + ")";
                 auto *l = label(text.c_str(), 13);
@@ -1817,14 +1846,16 @@ namespace {
                     (json_object_get_boolean(bc_get(f.node, "integer")) &&
                      std::floor(value) != value)) {
                     valid = false;
-                    expected.text(
-                        "Valor inválido. Digite um número dentro da faixa indicada no botão ?.");
+                    expected.text(bc_tr(
+                        "Valor inválido. Digite um número dentro da faixa indicada no botão ?."));
                     availability->copy_label(
-                        ("Confira: " + std::string(bc_str(f.node, "label"))).c_str());
+                        (bc_tr("Confira: ") +
+                         std::string(bc_example_text(board_id.c_str(), bc_str(f.node, "label"))))
+                            .c_str());
                     if (had_result) {
                         stale = true;
                         results_note->copy_label(
-                            "Parâmetros em edição. Resultados da execução anterior.");
+                            bc_tr("Parâmetros em edição. Resultados da execução anterior."));
                     }
                     refresh();
                     return;
@@ -1851,24 +1882,26 @@ namespace {
                 json_object_put(v);
                 valid = true;
             } else {
-                instructions_display->set("CONFIGURAÇÃO\nCorrija os valores antes de iniciar.");
-                instructions.text("Corrija a configuração antes de iniciar.");
+                instructions_display->set(
+                    bc_tr("CONFIGURAÇÃO\nCorrija os valores antes de iniciar."));
+                instructions.text(bc_tr("Corrija a configuração antes de iniciar."));
                 expected.text(e.text);
             }
             availability->copy_label(
                 json_object_get_boolean(bc_get(test, "enabled"))
-                    ? "As leituras aparecem após executar o teste."
-                    : "Preparação disponível. A rotina elétrica ainda não está integrada.");
+                    ? bc_tr("As leituras aparecem após executar o teste.")
+                    : bc_tr("Preparação disponível. A rotina elétrica ainda não está integrada."));
             stale = had_result && (result_board != board_id ||
                                    result_snapshot != json_object_to_json_string_ext(
                                                           profile, JSON_C_TO_STRING_PLAIN));
             if (stale)
-                results_note->copy_label(
-                    "Configuração alterada. As leituras abaixo pertencem à execução anterior.");
+                results_note->copy_label(bc_tr(
+                    "Configuração alterada. As leituras abaixo pertencem à execução anterior."));
             if (!cal_active_id.empty())
-                availability->copy_label(("Calibração selecionada: " + cal_active_id +
-                                          ". A compatibilidade é conferida antes de executar.")
-                                             .c_str());
+                availability->copy_label(
+                    (bc_tr("Calibração selecionada: ") + cal_active_id +
+                     bc_tr(". A compatibilidade é conferida antes de executar."))
+                        .c_str());
             refresh();
         }
 
@@ -1934,7 +1967,7 @@ namespace {
                 return;
             if (session_active && (!session_waiting || session_index >= session_queue.size() ||
                                    session_queue[session_index] != bc_str(test, "id"))) {
-                set_status("Prepare a etapa correta pelo diálogo Sessão guiada.");
+                set_status(bc_tr("Prepare a etapa correta pelo diálogo Sessão guiada."));
                 return;
             }
             auto *v = reviewed ? bc_clone(reviewed) : values();
@@ -1963,8 +1996,8 @@ namespace {
             had_result = stale = false;
             measurements->data.clear();
             measurements->update();
-            results_note->copy_label("Teste em execução. Leituras parciais.");
-            set_status("Executando. Parar teste permanece disponível.");
+            results_note->copy_label(bc_tr("Teste em execução. Leituras parciais."));
+            set_status(bc_tr("Executando. Parar teste permanece disponível."));
             launch("run", bc_str(test, "id"), v, cal_active_id);
             json_object_put(v);
             refresh();
@@ -2013,7 +2046,7 @@ namespace {
             edit_ref.clear();
             edit->value("");
             description->value("");
-            edit_label->copy_label("Selecione um componente");
+            edit_label->copy_label(bc_tr("Selecione um componente"));
             components->update();
             layout();
             refresh();
@@ -2026,7 +2059,7 @@ namespace {
             components->redraw();
             auto &r = components->data[static_cast<std::size_t>(row)];
             edit_ref = r[0];
-            edit_label->copy_label(("Valor montado em " + edit_ref).c_str());
+            edit_label->copy_label((bc_tr("Valor montado em ") + edit_ref).c_str());
             edit->value(r[1].c_str());
             description->value(r[2].c_str());
             refresh();
@@ -2063,9 +2096,10 @@ namespace {
                 refresh();
             set_status(
                 value_changed
-                    ? "Valor aplicado às previsões. Clique em Salvar valores para manter a "
-                      "alteração."
-                    : "Descrição aplicada. Clique em Salvar valores para manter a alteração.");
+                    ? bc_tr("Valor aplicado às previsões. Clique em Salvar valores para manter a "
+                            "alteração.")
+                    : bc_tr(
+                          "Descrição aplicada. Clique em Salvar valores para manter a alteração."));
         }
 
         void install_package() {
@@ -2084,9 +2118,9 @@ namespace {
             Fl_Surface_Device::pop_current();
             std::unique_ptr<Fl_RGB_Image> image(surface.image());
             if (!image || image->d() != 3)
-                throw std::runtime_error("Captura falhou");
+                throw std::runtime_error(bc_tr("Captura falhou"));
             if (fl_write_png(path.u8string().c_str(), image.get()) != 0)
-                throw std::runtime_error("Falha ao salvar PNG");
+                throw std::runtime_error(bc_tr("Falha ao salvar PNG"));
         }
 
         void wait_job() {
@@ -2101,16 +2135,47 @@ namespace {
     };
 
 #include "window.inc"
+
+    // Reinicie apenas a janela e seus trabalhos já encerrados. A sessão gráfica continua válida.
+    int run_application(int argc, char **argv) {
+        const char *override_code = getenv("BPCB_LANG");
+        if (argc > 1 && std::strcmp(argv[1], "--lang") == 0) {
+            bc_language parsed;
+            if (argc < 3 || !bc_language_parse(argv[2], &parsed)) {
+                std::fputs(bc_tr("Idioma inválido. Use pt-BR, en ou es.\n"), stderr);
+                return 2;
+            }
+            override_code = bc_language_code(parsed);
+            argc -= 2;
+            argv += 2;
+        }
+        for (;;) {
+            App app(override_code);
+            app.win.show();
+#ifndef _WIN32
+            if (argc == 3 && std::strcmp(argv[1], "--ui-check") == 0) {
+                app.check_ui(argv[2]);
+                return 0;
+            }
+#endif
+            const int result = Fl::run();
+            if (!app.restart_requested)
+                return result;
+            override_code = nullptr;
+        }
+    }
+
 }
 
 int main(int argc, char **argv) {
     std::setlocale(LC_NUMERIC, "C");
+    bc_language_environment();
 #ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);
 #endif
 #if !defined(_WIN32) && !defined(BPCB_FLTK_XFT)
     if (!FcInit()) {
-        std::fputs("Falha ao inicializar as fontes.\n", stderr);
+        std::fputs(bc_tr("Falha ao inicializar as fontes.\n"), stderr);
         return 1;
     }
 #endif
@@ -2119,20 +2184,9 @@ int main(int argc, char **argv) {
         // App encerra os trabalhos e destrói as janelas antes da sessão gráfica.
         XftFonts fonts;
 #endif
-        App app;
-        app.win.show();
-#ifndef _WIN32
-        if (argc == 3 && std::string(argv[1]) == "--ui-check") {
-            app.check_ui(argv[2]);
-            return 0;
-        }
-#else
-        (void)argc;
-        (void)argv;
-#endif
-        return Fl::run();
+        return run_application(argc, argv);
     } catch (const std::exception &e) {
-        std::fprintf(stderr, "Falha na interface: %s\n", e.what());
+        std::fprintf(stderr, bc_tr("Falha na interface: %s\n"), e.what());
         return 1;
     }
 }

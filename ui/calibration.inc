@@ -20,24 +20,24 @@
     }
 
     void make_calibration() {
-        cal_dialog = new Dialog(1120, 720, "BPCB · Calibração da placa física");
+        cal_dialog = new Dialog(1120, 720, bc_tr("BPCB · Calibração da placa física"));
         cal_dialog->size_range(760, 560);
-        cal_title = label("Calibração por placa física", 24, true);
-        cal_intro =
-            label("Use dois pontos estáveis por canal. Leitura base é sem correção; referência é a "
-                  "medição externa no ponto indicado. Marque somente os canais que vai calibrar.",
-                  14);
-        cal_saved_label = label("Perfis salvos nesta bancada", 13);
+        cal_title = label(bc_tr("Calibração por placa física"), 24, true);
+        cal_intro = label(
+            bc_tr("Use dois pontos estáveis por canal. Leitura base é sem correção; referência é a "
+                  "medição externa no ponto indicado. Marque somente os canais que vai calibrar."),
+            14);
+        cal_saved_label = label(bc_tr("Perfis salvos nesta bancada"), 13);
         cal_profiles = new Choice();
         cal_profiles->textsize(14);
-        cal_use = new Button("Usar perfil");
-        cal_none = new Button("Sem calibração");
-        cal_unit_label = label("Identificação da placa física", 13);
+        cal_use = new Button(bc_tr("Usar perfil"));
+        cal_none = new Button(bc_tr("Sem calibração"));
+        cal_unit_label = label(bc_tr("Identificação da placa física"), 13);
         cal_unit = new CommitInput(0, 0, 100, 36);
         cal_unit->box(input_box);
         cal_unit->textsize(14);
         cal_unit->maximum_size(64);
-        cal_vref_label = label("AVDD medida (mV)", 13);
+        cal_vref_label = label(bc_tr("AVDD medida (mV)"), 13);
         cal_vref = new CommitInput(0, 0, 100, 36);
         cal_vref->box(input_box);
         cal_vref->textsize(14);
@@ -46,8 +46,9 @@
         cal_scroll->type(Fl_Scroll::BOTH);
         cal_canvas = new Fl_Group(18, 263, 1084, 260);
         cal_canvas->resizable(nullptr);
-        for (const char *header : {"CANAL / PONTO · V", "BASE 1 (V)", "REFERÊNCIA 1 (V)",
-                                   "BASE 2 (V)", "REFERÊNCIA 2 (V)"})
+        for (const char *header :
+             {bc_tr("CANAL / PONTO · V"), "BASE 1 (V)", bc_tr("REFERÊNCIA 1 (V)"), "BASE 2 (V)",
+              bc_tr("REFERÊNCIA 2 (V)")})
             cal_headers.push_back(label(header, 12, true));
         for (std::size_t i = 0; i < 4; i++) {
             auto *check = new Check(0, 0, 24, 24);
@@ -66,9 +67,11 @@
         cal_canvas->end();
         cal_scroll->end();
         cal_note = label(
-            "Nenhum perfil selecionado. A calibração só é gravada ao clicar em Salvar e usar.", 13);
-        cal_save = new Button("Salvar e usar", 1);
-        cal_close = new Button("Fechar");
+            bc_tr(
+                "Nenhum perfil selecionado. A calibração só é gravada ao clicar em Salvar e usar."),
+            13);
+        cal_save = new Button(bc_tr("Salvar e usar"), 1);
+        cal_close = new Button(bc_tr("Fechar"));
         cal_profiles->callback(
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
@@ -87,7 +90,7 @@
                     a->cal_active_id = bc_str(cal, "physical_id");
                     a->update_preview();
                     set_label(a->cal_note,
-                              ("Perfil em uso nesta sessão: " + a->cal_active_id).c_str());
+                              (bc_tr("Perfil em uso nesta sessão: ") + a->cal_active_id).c_str());
                 }
             },
             this);
@@ -99,7 +102,7 @@
                 a->cal_active_id.clear();
                 a->update_preview();
                 set_label(a->cal_note,
-                          "Sem correção selecionada. Perfis salvos foram preservados.");
+                          bc_tr("Sem correção selecionada. Perfis salvos foram preservados."));
             },
             this);
         cal_save->callback(
@@ -221,12 +224,12 @@
 
     void save_calibration() {
         if (busy) {
-            set_label(cal_note, "Encerre a sessão elétrica antes de salvar a calibração.");
+            set_label(cal_note, bc_tr("Encerre a sessão elétrica antes de salvar a calibração."));
             return;
         }
         double vref = 0;
         if (!calibration_number(cal_vref, vref)) {
-            set_label(cal_note, "Informe a AVDD em mV.");
+            set_label(cal_note, bc_tr("Informe a AVDD em mV."));
             return;
         }
         auto *values = json_object_new_object(), *points = json_object_new_array();
@@ -245,7 +248,7 @@
             for (auto *input : cal_points[i]) {
                 double value = 0;
                 if (!calibration_number(input, value)) {
-                    set_label(cal_note, "Complete os quatro valores de cada canal marcado.");
+                    set_label(cal_note, bc_tr("Complete os quatro valores de cada canal marcado."));
                     json_object_put(values);
                     return;
                 }

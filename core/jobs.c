@@ -340,7 +340,7 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
 #else
             kill(-pid, SIGTERM);
 #endif
-            emit(j, message("status", "Parada solicitada. Estado fisico nao confirmado."));
+            emit(j, message("status", bc_tr("Parada solicitada. Estado fisico nao confirmado.")));
         }
 #ifdef _WIN32
         if (stop_at && instant - stop_at > 8.0)
@@ -447,7 +447,7 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                         } else {
                             if (!strcmp(bc_str(t, "mode"), "simulation"))
                                 json_object_object_add(ev, "source",
-                                                       json_object_new_string("Simulação"));
+                                                       json_object_new_string(bc_tr("Simulação")));
                             bc_assess(ev);
                             time_t wall = time(NULL);
                             struct tm local;
@@ -986,10 +986,10 @@ finished:
         bc_fail(&e, "Fila de eventos cheia. A operação foi interrompida.");
     if (e.text[0])
         rc = -1;
-    json_object *end =
-        message("finished", rc < 0    ? e.text
-                            : rc == 1 ? "Execução interrompida. Estado físico não confirmado."
-                                      : "Operação concluída.");
+    json_object *end = message(
+        "finished", rc < 0    ? e.text
+                    : rc == 1 ? bc_tr("Execução interrompida. Estado físico não confirmado.")
+                              : bc_tr("Operação concluída."));
     json_object_object_add(end, "status",
                            json_object_new_string(rc < 0    ? "error"
                                                   : rc == 1 ? "cancelled"

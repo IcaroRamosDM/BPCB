@@ -308,19 +308,20 @@ json_object *bc_rigol_read(const char *endpoint, const char *field, int (*cancel
     if (generic) {
         snprintf(command, sizeof command, ":CHANnel%d:UNITs?\n", channel);
         if (require_value(&c, command, "VOLT",
-                          "O canal escolhido precisa usar a unidade de tensão (V)."))
+                          bc_tr("O canal escolhido precisa usar a unidade de tensão (V).")))
             goto done;
-        if (strcmp(metric, "VAVG") && require_value(&c, ":TRIGger:STATus?\n", "STOP",
-                                                    "Congele a captura antes de ler esta medida."))
+        if (strcmp(metric, "VAVG") &&
+            require_value(&c, ":TRIGger:STATus?\n", "STOP",
+                          bc_tr("Congele a captura antes de ler esta medida.")))
             goto done;
         if (!strcmp(metric, "TIME")) {
             double a, b;
             snprintf(expected, sizeof expected, "CHAN%d", channel);
-            if (require_value(&c, ":CURSor:MODE?\n", "MAN", "Selecione cursores manuais.") ||
+            if (require_value(&c, ":CURSor:MODE?\n", "MAN", bc_tr("Selecione cursores manuais.")) ||
                 require_value(&c, ":CURSor:MANual:TYPE?\n", "TIME",
-                              "Selecione cursores de tempo.") ||
+                              bc_tr("Selecione cursores de tempo.")) ||
                 require_value(&c, ":CURSor:MANual:SOURce?\n", expected,
-                              "A fonte dos cursores deve ser o canal escolhido na etapa.") ||
+                              bc_tr("A fonte dos cursores deve ser o canal escolhido na etapa.")) ||
                 number(&c, ":CURSor:MANual:CAX?\n", &a) || number(&c, ":CURSor:MANual:CBX?\n", &b))
                 goto done;
             value = (b - a) * 1000;

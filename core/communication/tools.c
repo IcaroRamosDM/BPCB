@@ -116,6 +116,7 @@ static int profile_change(const char *root, const char *name, json_object *confi
     } else {
         if (at < json_object_array_length(a) && !replace) {
             bc_fail(e, "Este nome já existe. Confirme a substituição.");
+            rc = BC_PROFILE_EXISTS;
             goto done;
         }
         if (at == json_object_array_length(a) && at >= 64) {
@@ -139,9 +140,13 @@ done:
     return rc;
 }
 
+int bc_comm_profile_create(const char *root, const char *name, json_object *config, bc_error *e) {
+    return profile_change(root, name, config, 0, 0, e);
+}
+
 int bc_comm_profile_save(const char *root, const char *name, json_object *c, int replace,
                          bc_error *e) {
-    return profile_change(root, name, c, replace, 0, e);
+    return profile_change(root, name, c, replace, 0, e) < 0 ? -1 : 0;
 }
 
 int bc_comm_profile_delete(const char *root, const char *name, bc_error *e) {
@@ -361,9 +366,9 @@ json_object *bc_comm_jtag_identify(bc_comm *s, unsigned maximum, bc_error *e) {
                            json_object_new_boolean(end && json_object_array_length(a) > 0));
     json_object_object_add(
         r, "scope",
-        json_object_new_string(
+        json_object_new_string(bc_tr(
             "IDCODE/BYPASS após reset TAP; não identifica comprimento IR nem garante modelo/estado "
-            "elétrico. TDO fixo baixo/alto ou cadeia maior podem ser inconclusivos."));
+            "elétrico. TDO fixo baixo/alto ou cadeia maior podem ser inconclusivos.")));
     return r;
 }
 

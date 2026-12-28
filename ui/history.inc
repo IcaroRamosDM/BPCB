@@ -18,26 +18,27 @@
     std::string history_selected, history_list_warning;
 
     const char *run_status(const char *s) {
-        return !std::strcmp(s, "ok")          ? "Concluído"
-               : !std::strcmp(s, "error")     ? "Falhou"
-               : !std::strcmp(s, "cancelled") ? "Interrompido"
-                                              : "Sem conclusão registrada";
+        return !std::strcmp(s, "ok")          ? bc_tr("Concluído")
+               : !std::strcmp(s, "error")     ? bc_tr("Falhou")
+               : !std::strcmp(s, "cancelled") ? bc_tr("Interrompido")
+                                              : bc_tr("Sem conclusão registrada");
     }
 
     void make_history() {
-        record_dialog = new Dialog(650, 430, "BPCB · Identificação do ensaio");
+        record_dialog = new Dialog(650, 430, bc_tr("BPCB · Identificação do ensaio"));
         record_dialog->minw = 650;
         record_dialog->minh = 430;
         record_dialog->size_range(650, 430);
         record_dialog->set_modal();
-        auto *title = label("Identificação do ensaio", 23, true);
+        auto *title = label(bc_tr("Identificação do ensaio"), 23, true);
         rect(title, 24, 20, 602, 36);
-        auto *note =
-            label("Identificação opcional para o resultado e o relatório PDF. Gravar no histórico "
-                  "depende de “Guardar resultado”. Não altera a calibração selecionada.",
-                  14);
+        auto *note = label(
+            bc_tr("Identificação opcional para o resultado e o relatório PDF. Gravar no histórico "
+                  "depende de “Guardar resultado”. Não altera a calibração selecionada."),
+            14);
         rect(note, 24, 66, 602, 60);
-        const char *names[] = {"Placa física", "Dispositivo / injetor", "Operador"};
+        const char *names[] = {bc_tr("Placa física"), bc_tr("Dispositivo / injetor"),
+                               bc_tr("Operador")};
         Fl_Input **inputs[] = {&record_board, &record_device, &record_operator};
         for (int i = 0; i < 3; i++) {
             auto *l = label(names[i], 13);
@@ -46,7 +47,7 @@
             (*inputs[i])->box(input_box);
             (*inputs[i])->maximum_size(256);
         }
-        auto *done = new Button("Concluir", 1);
+        auto *done = new Button(bc_tr("Concluir"), 1);
         rect(done, 470, 370, 154, 38);
         done->callback(
             [](Fl_Widget *, void *v) {
@@ -58,27 +59,27 @@
         };
         record_dialog->on_layout = [] {};
         record_dialog->end();
-        history_dialog = new Dialog(1040, 720, "BPCB · Histórico de resultados");
+        history_dialog = new Dialog(1040, 720, bc_tr("BPCB · Histórico de resultados"));
         history_dialog->minw = 800;
         history_dialog->minh = 560;
         history_dialog->size_range(800, 560);
-        auto *search_label =
-            label("Buscar por data, placa, teste, dispositivo, operador ou estado", 14, true);
-        auto *entries_title = label("Registros", 15, true);
-        auto *detail_title = label("Detalhes do ensaio", 15, true);
+        auto *search_label = label(
+            bc_tr("Buscar por data, placa, teste, dispositivo, operador ou estado"), 14, true);
+        auto *entries_title = label(bc_tr("Registros"), 15, true);
+        auto *detail_title = label(bc_tr("Detalhes do ensaio"), 15, true);
         history_note = label("", 13);
         history_filter = new StableInput(0, 0, 100, 34);
         history_filter->box(input_box);
         history_filter->maximum_size(256);
         history_filter->tooltip(
-            "Busque por data local ou ISO, placa, teste, dispositivo, operador ou estado.");
+            bc_tr("Busque por data local ou ISO, placa, teste, dispositivo, operador ou estado."));
         history_filter->when(FL_WHEN_CHANGED);
         history_filter->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->filter_history();
             },
             this);
-        history_clear = new Button("Limpar busca");
+        history_clear = new Button(bc_tr("Limpar busca"));
         history_clear->callback(
             [](Fl_Widget *, void *context) {
                 auto *app = static_cast<App *>(context);
@@ -98,36 +99,37 @@
                     const auto &id = a->history_ids[static_cast<size_t>(i)];
                     if (id == a->history_selected && a->history_record)
                         return;
-                    a->clear_history_record("Carregando detalhes do ensaio…");
+                    a->clear_history_record(bc_tr("Carregando detalhes do ensaio…"));
                     a->history_selected = id;
                     a->launch("history_read", a->history_selected);
                     if (!a->job) {
-                        a->history_finished("history_read", nullptr, false,
-                                            "Não foi possível iniciar a leitura do registro.");
+                        a->history_finished(
+                            "history_read", nullptr, false,
+                            bc_tr("Não foi possível iniciar a leitura do registro."));
                         a->history_controls();
                     }
                 }
             },
             this);
         history_detail = display(history_text);
-        history_export = new Button("Exportar CSV");
-        history_delete = new Button("Excluir registro", 2);
-        history_close = new Button("Fechar");
+        history_export = new Button(bc_tr("Exportar CSV"));
+        history_delete = new Button(bc_tr("Excluir registro"), 2);
+        history_close = new Button(bc_tr("Fechar"));
         history_export->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->export_history();
             },
             this);
-        review_history = new Button("Ver critérios…");
+        review_history = new Button(bc_tr("Ver critérios…"));
         review_history->callback(
             [](Fl_Widget *, void *ctx) {
                 auto *a = static_cast<App *>(ctx);
                 a->show_review(a->history_record);
             },
             this);
-        history_pdf = new Button("Exportar PDF");
-        history_mark = new Button("Definir como A");
-        history_compare = new Button("Comparar com A");
+        history_pdf = new Button(bc_tr("Exportar PDF"));
+        history_mark = new Button(bc_tr("Definir como A"));
+        history_compare = new Button(bc_tr("Comparar com A"));
         history_pdf->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->export_report(true);
@@ -141,8 +143,9 @@
                 if (a->comparison_reference)
                     json_object_put(a->comparison_reference);
                 a->comparison_reference = bc_clone(a->history_record);
-                a->history_note->copy_label("Referência A definida. Selecione o segundo ensaio e "
-                                            "clique em Comparar com A.");
+                a->history_note->copy_label(
+                    bc_tr("Referência A definida. Selecione o segundo ensaio e "
+                          "clique em Comparar com A."));
                 a->history_controls();
             },
             this);
@@ -155,8 +158,8 @@
             [](Fl_Widget *, void *v) {
                 auto *a = static_cast<App *>(v);
                 if (!a->busy && !a->history_selected.empty() &&
-                    fl_choice("Excluir permanentemente este registro?", "Cancelar", "Excluir",
-                              nullptr) == 1)
+                    fl_choice(bc_tr("Excluir permanentemente este registro?"), bc_tr("Cancelar"),
+                              bc_tr("Excluir"), nullptr) == 1)
                     a->launch("history_delete", a->history_selected);
             },
             this);
@@ -239,9 +242,9 @@
         }
         history_list_warning.clear();
         if (bc_num(data, "skipped") > 0)
-            history_list_warning += " Há registros que não puderam ser lidos.";
+            history_list_warning += bc_tr(" Há registros que não puderam ser lidos.");
         if (json_object_get_boolean(bc_get(data, "truncated")))
-            history_list_warning += " Lista limitada a 20.000 registros.";
+            history_list_warning += bc_tr(" Lista limitada a 20.000 registros.");
         clear_history_record("");
         filter_history();
     }
@@ -263,12 +266,12 @@
             history_entries->value(selected_row);
         } else if (history_rows.empty()) {
             clear_history_record(
-                "Para salvar um ensaio, marque “Guardar resultado” antes de iniciá-lo.");
+                bc_tr("Para salvar um ensaio, marque “Guardar resultado” antes de iniciá-lo."));
         } else if (history_ids.empty()) {
-            clear_history_record("Altere ou limpe a busca para ver os registros.");
+            clear_history_record(bc_tr("Altere ou limpe a busca para ver os registros."));
         } else {
             clear_history_record(
-                "Selecione um registro para ver medições, parâmetros e conferências.");
+                bc_tr("Selecione um registro para ver medições, parâmetros e conferências."));
         }
         update_history_count();
         history_controls();
@@ -277,17 +280,19 @@
     void update_history_count() {
         std::string note;
         if (history_rows.empty())
-            note = history_list_warning.empty() ? "Nenhum resultado guardado."
-                                                : "Nenhum registro disponível.";
+            note = history_list_warning.empty() ? bc_tr("Nenhum resultado guardado.")
+                                                : bc_tr("Nenhum registro disponível.");
         else if (history_ids.empty())
-            note = "Nenhum registro corresponde à busca.";
+            note = bc_tr("Nenhum registro corresponde à busca.");
         else if (history_ids.size() == history_rows.size())
             note = std::to_string(history_rows.size()) +
-                   (history_rows.size() == 1 ? " registro" : " registros") + " · Horário local";
+                   (history_rows.size() == 1 ? bc_tr(" registro") : bc_tr(" registros")) +
+                   bc_tr(" · Horário local");
         else
-            note = std::to_string(history_ids.size()) + " de " +
+            note = std::to_string(history_ids.size()) + bc_tr(" de ") +
                    std::to_string(history_rows.size()) +
-                   (history_rows.size() == 1 ? " registro" : " registros") + " · Horário local";
+                   (history_rows.size() == 1 ? bc_tr(" registro") : bc_tr(" registros")) +
+                   bc_tr(" · Horário local");
         set_label(history_note, (note + history_list_warning).c_str());
     }
 
@@ -296,7 +301,7 @@
             return;
         history_dialog->on_layout();
         clear_history_record("");
-        set_label(history_note, "Carregando histórico…");
+        set_label(history_note, bc_tr("Carregando histórico…"));
         skin(history_dialog);
         history_dialog->show();
         history_filter->take_focus();
@@ -324,7 +329,7 @@
         if (busy || history_selected.empty())
             return;
         Fl_Native_File_Chooser chooser;
-        chooser.title("Exportar resultados para CSV");
+        chooser.title(bc_tr("Exportar resultados para CSV"));
         chooser.type(Fl_Native_File_Chooser::BROWSE_SAVE_FILE);
         chooser.filter("CSV\t*.csv");
         chooser.preset_file((history_selected + ".csv").c_str());
@@ -340,11 +345,11 @@
                           const std::string &message) {
         if (!ok) {
             if (op == "history_read") {
-                clear_history_record("Selecione um registro disponível.");
+                clear_history_record(bc_tr("Selecione um registro disponível."));
                 history_entries->deselect();
             } else if (op == "history_list") {
                 set_history_list(nullptr);
-                history_text.text("Feche e abra o histórico para tentar novamente.");
+                history_text.text(bc_tr("Feche e abra o histórico para tentar novamente."));
             }
             history_note->copy_label(message.c_str());
             return;
@@ -365,17 +370,17 @@
                 s << bc_record_verdict(record) << "\n";
                 if (auto *summary = bc_get(record, "byte_summary")) {
                     if (*bc_str(summary, "step_id"))
-                        s << "Etapa " << bc_str(summary, "step_id") << " · ";
+                        s << bc_tr("Etapa ") << bc_str(summary, "step_id") << " · ";
                     s << bc_str(summary, "criterion") << "\n";
                 }
             }
             if (json_object_get_boolean(bc_get(record, "events_truncated")))
-                s << "Histórico parcial. Alguns detalhes foram omitidos.\n";
+                s << bc_tr("Histórico parcial. Alguns detalhes foram omitidos.\n");
             s << local << " · " << run_status(bc_str(record, "status")) << "\n"
               << bc_str(record, "board_id") << " / " << bc_str(record, "test_id")
-              << "\nPlaca física: " << bc_str(who, "physical_board")
-              << "\nDispositivo: " << bc_str(who, "device")
-              << "\nOperador: " << bc_str(who, "operator") << "\n\n"
+              << bc_tr("\nPlaca física: ") << bc_str(who, "physical_board")
+              << bc_tr("\nDispositivo: ") << bc_str(who, "device") << bc_tr("\nOperador: ")
+              << bc_str(who, "operator") << "\n\n"
               << bc_str(record, "message") << "\n\n";
             auto *events = bc_get(record, "events");
             for (size_t i = 0; i < json_object_array_length(events); i++) {
@@ -384,16 +389,17 @@
                     s << bc_measurement_label(ev) << " · " << bc_str(ev, "label") << ": "
                       << bc_num(ev, "value") << " " << bc_str(ev, "unit") << "\n";
                     if (*bc_str(ev, "source"))
-                        s << "Origem: " << bc_str(ev, "source") << "\n";
+                        s << bc_tr("Origem: ") << bc_str(ev, "source") << "\n";
                 }
             }
             auto *snapshot = bc_get(record, "snapshot");
-            s << "\nPacote: " << bc_str(snapshot, "version") << " · BPCB "
+            s << bc_tr("\nPacote: ") << bc_str(snapshot, "version") << " · BPCB "
               << bc_str(record, "bpcb_version") << "\n";
             if (!std::strcmp(bc_str(record, "status"), "incomplete"))
-                s << "A execução pode estar em andamento ou ter sido encerrada sem gravar sua "
-                     "conclusão.\n";
-            s << "\nParâmetros utilizados\n";
+                s << bc_tr(
+                    "A execução pode estar em andamento ou ter sido encerrada sem gravar sua "
+                    "conclusão.\n");
+            s << bc_tr("\nParâmetros utilizados\n");
             auto *params = bc_get(snapshot, "parameters"),
                  *definitions = bc_get(bc_get(snapshot, "test_definition"), "parameters");
             size_t definition_count = json_object_is_type(definitions, json_type_array)
@@ -414,31 +420,32 @@
                 }
             }
             auto *cal = bc_get(snapshot, "calibration");
-            s << "\nCalibração: "
-              << (*bc_str(cal, "physical_id") ? bc_str(cal, "physical_id") : "Sem calibração")
+            s << bc_tr("\nCalibração: ")
+              << (*bc_str(cal, "physical_id") ? bc_str(cal, "physical_id")
+                                              : bc_tr("Sem calibração"))
               << "\n";
-            s << "\nComponentes no momento do ensaio\n";
+            s << bc_tr("\nComponentes no momento do ensaio\n");
             auto *components_used = bc_get(snapshot, "components");
             if (json_object_is_type(components_used, json_type_object)) {
                 json_object_object_foreach(components_used, reference, value) {
-                    s << reference << ": " << (value ? json_object_get_string(value) : "Sem valor")
-                      << "\n";
+                    s << reference << ": "
+                      << (value ? json_object_get_string(value) : bc_tr("Sem valor")) << "\n";
                 }
             }
-            s << "\nConferências do operador\n";
+            s << bc_tr("\nConferências do operador\n");
             for (size_t i = 0; i < json_object_array_length(events); i++) {
                 auto *ev = json_object_array_get_idx(events, i);
                 std::string type = bc_str(ev, "type");
                 if (type == "confirm")
                     s << bc_str(ev, "message") << "\n";
                 if (type == "operator_reply") {
-                    s << (json_object_get_boolean(bc_get(ev, "accepted")) ? "Confirmado"
-                                                                          : "Recusado");
+                    s << (json_object_get_boolean(bc_get(ev, "accepted")) ? bc_tr("Confirmado")
+                                                                          : bc_tr("Recusado"));
                     if (bc_get(ev, "value"))
                         s << ": " << bc_num(ev, "value");
                     auto *acquired = bc_get(ev, "acquisition");
                     if (acquired)
-                        s << " · Leitura direta de " << bc_str(acquired, "instrument");
+                        s << bc_tr(" · Leitura direta de ") << bc_str(acquired, "instrument");
                     s << "\n\n";
                 }
             }
@@ -449,5 +456,5 @@
             history_selected.clear();
             launch("history_list", "");
         } else if (op == "history_export")
-            history_note->copy_label("CSV exportado.");
+            history_note->copy_label(bc_tr("CSV exportado."));
     }

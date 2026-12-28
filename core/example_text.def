@@ -1,0 +1,47 @@
+        {"demonstracao-v1", "Demonstração (sem hardware)"},
+        {"demonstracao-v1", "Corrente em resistor (simulação)"},
+        {"demonstracao-v1", "Exemplo executável de uma bancada instalada por arquivo."},
+        {"demonstracao-v1", "Tensão simulada"},
+        {"demonstracao-v1", "Duração simulada"},
+        {"demonstracao-v1", "SIMULAÇÃO\nEste pacote não acessa nenhuma PCB. O worker incluído no pacote calcula uma "
+     "corrente.\n\nConfiguração: {voltage:.2f} V sobre R1 = {R1:.0f} Ω. As alterações acompanham"
+     " a exportação."},
+        {"demonstracao-v1", "Corrente simulada esperada: {current:.3f} mA\nNão é uma medição física."},
+        {"communication-i2c", "Leitura de registro I²C"},
+        {"communication-i2c", "Validar o transporte selecionado com uma operação explícita e limitada."},
+        {"communication-i2c", "Este exemplo envia o seletor de registro 00 ao endereço de 7 bits 0x48 e lê dois bytes "
+     "com repeated START. Use somente um periférico cujo manual defina essa operação. Edite o "
+     "manifesto antes de instalar se o endereço, registro ou tamanho forem diferentes. Não "
+     "existe critério automático de aprovação nem varredura de endereços.\n\nAbra Ferramentas > "
+     "Comunicação da PCB, confira ligações e níveis, marque a conferência e clique Usar "
+     "seleção antes de iniciar."},
+        {"communication-i2c", "Dois bytes exibidos em hexadecimal, sem critério de aprovação."},
+        {"communication-uart", "Loopback UART do adaptador"},
+        {"communication-uart", "Validar o transporte selecionado com uma operação explícita e limitada."},
+        {"communication-uart", "Desconecte a PCB e ligue TX a RX no próprio adaptador. Em Comunicação da PCB escolha a "
+     "porta, 115200 baud, 8 bits, nenhuma paridade, 1 parada e nenhum controle de fluxo; DTR e"
+     " RTS desligados. Os bytes A5 5A 00 FF devem retornar iguais. A abertura da porta pode "
+     "gerar transientes em DTR/RTS. O exemplo testa apenas a comunicação, não o firmware da "
+     "PCB.\n\nAbra Ferramentas > Comunicação da PCB, confira ligações e níveis, marque a "
+     "conferência e clique Usar seleção antes de iniciar."},
+        {"communication-uart", "Comparação dos bytes declarados."},
+        {"communication-spi", "Loopback SPI do adaptador"},
+        {"communication-spi", "Validar o transporte selecionado com uma operação explícita e limitada."},
+        {"communication-spi", "Desconecte a PCB. FT232H: una AD1 (MOSI) a AD2 (MISO); AD0=SCK e AD3=CS padrão. "
+     "Waveshare CH347T: selecione M1 antes de conectar o USB e una SDO/MOSI a SDI/MISO; "
+     "selecione CS0. Confira o pinout e a tensão do seu modelo. Use modo 0, clock solicitado "
+     "de 1 MHz e MSB primeiro; no CH347 o clock efetivo será 937500 Hz. Os quatro bytes "
+     "recebidos precisam coincidir com 00 A5 5A FF. O exemplo verifica apenas o transporte do "
+     "adaptador.\n\nAbra Ferramentas > Comunicação da PCB, confira ligações e níveis, marque a "
+     "conferência e clique Usar seleção antes de iniciar."},
+        {"communication-spi", "Comparação dos bytes declarados."},
+        {"communication-jtag", "Leitura JTAG DR de 32 bits"},
+        {"communication-jtag", "Validar o transporte selecionado com uma operação explícita e limitada."},
+        {"communication-jtag", "Use o CH347T em M3. Conecte TCK, TMS, TDI, TDO e GND segundo o pinout do alvo, com "
+     "tensão lógica compatível. O BPCB não aciona TRST. A operação reinicia o TAP e lê 32 bits"
+     " de DR, em ordem LSB primeiro. Alguns alvos oferecem IDCODE após reset; outros "
+     "selecionam BYPASS ou possuem múltiplos dispositivos. Confira o manual e a cadeia: o "
+     "valor recebido não identifica automaticamente a placa nem constitui aprovação. Não há "
+     "programação de memória, debug de CPU ou escrita de firmware neste exemplo.\n\nSelecione "
+     "CH347T, JTAG, modo M3, 1875000 Hz, confira as conexões e clique Usar seleção."},
+        {"communication-jtag", "32 bits brutos de DR, sem critério de aprovação declarado."},

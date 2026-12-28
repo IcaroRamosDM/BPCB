@@ -14,7 +14,7 @@ void Window::tile(int side) {
     Fl::screen_work_area(sx, sy, sw, sh, x() + w() / 2, y() + h() / 2);
     if (side != 3 && sw / 2 < minimum_width) {
         if (app)
-            app->set_status("A tela precisa comportar duas janelas de pelo menos 640 px.");
+            app->set_status(bc_tr("A tela precisa comportar duas janelas de pelo menos 640 px."));
         return;
     }
     placing = true;
@@ -52,6 +52,10 @@ void Window::finish_move(void *data) {
 }
 
 int Window::handle(int event) {
+    if (event == FL_KEYDOWN && Fl::event_key() == FL_F + 1 && app && !Fl::modal()) {
+        app->help_button->do_callback();
+        return 1;
+    }
     int px = Fl::event_x(), py = Fl::event_y();
     if (event == FL_PUSH || event == FL_HIDE)
         close_transients();

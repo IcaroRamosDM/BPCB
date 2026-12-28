@@ -312,13 +312,16 @@ ready:
     text(result, "usb_location", location);
     text(result, "sha256", sha);
     json_object_object_add(result, "timeout_seconds", json_object_new_int(timeout));
-    text(result, "scope",
-         !strcmp(action, "program")
-             ? "A gravação pode apagar flash ou configurar a FPGA. Não altera eFuses, proteção ou "
-               "chaves. O arquivo e o alvo devem corresponder à placa. Cancelar não desfaz uma "
-               "gravação parcial."
-             : "Consulta/verificação JTAG pode reiniciar/parar o alvo; não comprova condições "
-               "elétricas. Scripts e executável OpenOCD são programas locais confiáveis.");
+    text(
+        result, "scope",
+        !strcmp(action, "program")
+            ? bc_tr(
+                  "A gravação pode apagar flash ou configurar a FPGA. Não altera eFuses, proteção "
+                  "ou "
+                  "chaves. O arquivo e o alvo devem corresponder à placa. Cancelar não desfaz uma "
+                  "gravação parcial.")
+            : bc_tr("Consulta/verificação JTAG pode reiniciar/parar o alvo; não comprova condições "
+                    "elétricas. Scripts e executável OpenOCD são programas locais confiáveis."));
     return result;
 bad:
     json_object_put(t);
@@ -433,7 +436,8 @@ json_object *bc_openocd_run(json_object *request, int (*cancel)(void *), void *c
         GError *error = NULL;
         private_dir = g_dir_make_tmp("bpcb-firmware-XXXXXX", &error);
         if (!private_dir) {
-            bc_fail(e, "Criar cópia privada de firmware: %s", error ? error->message : "falha");
+            bc_fail(e, "Criar cópia privada de firmware: %s",
+                    error ? error->message : bc_tr("falha"));
             g_clear_error(&error);
             if (lock >= 0)
                 close(lock);
@@ -524,8 +528,8 @@ json_object *bc_openocd_run(json_object *request, int (*cancel)(void *), void *c
         if (!supported)
             json_object_object_add(r, "ok", json_object_new_boolean(0));
         text(r, "message",
-             supported ? "Driver CH347 disponível nesta instalação."
-                       : "Esta instalação OpenOCD não contém o driver CH347.");
+             supported ? bc_tr("Driver CH347 disponível nesta instalação.")
+                       : bc_tr("Esta instalação OpenOCD não contém o driver CH347."));
     }
     if (r)
         json_object_object_add(r, "plan", plan);

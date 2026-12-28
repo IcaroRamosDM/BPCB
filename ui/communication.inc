@@ -49,7 +49,7 @@
 
     void communication_filter_devices() {
         communication_device->clear();
-        communication_device->add("Selecione ou informe o caminho abaixo");
+        communication_device->add(bc_tr("Selecione ou informe o caminho abaixo"));
         communication_visible.clear();
         for (size_t i = 0; i < json_object_array_length(communication_devices); i++) {
             auto *item = json_object_array_get_idx(communication_devices, i);
@@ -85,8 +85,9 @@
         if (communication_applied)
             json_object_object_add(communication_applied, "connections_checked",
                                    json_object_new_boolean(0));
-        communication_note->copy_label("Seleção alterada. Confira novamente as conexões e clique "
-                                       "Usar seleção antes de executar.");
+        communication_note->copy_label(
+            bc_tr("Seleção alterada. Confira novamente as conexões e clique "
+                  "Usar seleção antes de executar."));
         communication_controls();
     }
 
@@ -139,7 +140,8 @@
         ch347 ? communication_ch347_mode->show() : communication_ch347_mode->hide();
         ch347 ? communication_mode_label->show() : communication_mode_label->hide();
         bool jtag = !std::strcmp(bus, "jtag");
-        communication_address_label->copy_label(jtag ? "Bits JTAG" : "Endereço I²C (7 bits)");
+        communication_address_label->copy_label(jtag ? bc_tr("Bits JTAG")
+                                                     : bc_tr("Endereço I²C (7 bits)"));
         communication_address->value(jtag ? "32" : "0x48");
         if (jtag)
             communication_read->value("4");
@@ -189,7 +191,7 @@
             long value = std::strtol(field.second->value(), &end, 10);
             if (errno || !end || end == field.second->value() || *end) {
                 communication_note->copy_label(
-                    "Confira frequência, timeout e baud: use números inteiros.");
+                    bc_tr("Confira frequência, timeout e baud: use números inteiros."));
                 json_object_put(input);
                 return nullptr;
             }
@@ -235,7 +237,7 @@
             return;
         if (!json_object_get_boolean(bc_get(config, "connections_checked"))) {
             communication_note->copy_label(
-                "Confira as conexões e marque a confirmação antes de usar esta seleção.");
+                bc_tr("Confira as conexões e marque a confirmação antes de usar esta seleção."));
             json_object_put(config);
             return;
         }
@@ -243,10 +245,10 @@
             json_object_put(communication_applied);
         communication_applied = config;
         std::string note =
-            "Em uso nesta abertura: " + std::string(bc_str(config, "adapter")) + " · " +
+            bc_tr("Em uso nesta abertura: ") + std::string(bc_str(config, "adapter")) + " · " +
             bc_str(config, "bus") + " · " +
             (*bc_str(config, "device") ? bc_str(config, "device")
-                                       : "somente se houver um dispositivo compatível");
+                                       : bc_tr("somente se houver um dispositivo compatível"));
         communication_note->copy_label(note.c_str());
     }
 
@@ -272,7 +274,7 @@
             }
             json_object_object_add(v, "communication", c);
         }
-        communication_note->copy_label("Conferindo dispositivos…");
+        communication_note->copy_label(bc_tr("Conferindo dispositivos…"));
         launch(operation, "", v);
         json_object_put(v);
     }
@@ -283,15 +285,16 @@
         auto *c = communication_draft();
         if (!c)
             return;
-        auto path = choose_file("Exportar configuração de comunicação", "Configuração JSON\t*.json",
-                                true, "BPCB-comunicacao.json");
+        auto path = choose_file(bc_tr("Exportar configuração de comunicação"),
+                                bc_tr("Configuração JSON\t*.json"), true, "BPCB-comunicacao.json");
         if (!path.empty()) {
             bc_error e = {{0}};
             if (bc_export_json(c, path.c_str(), &e) < 0)
                 communication_note->copy_label(e.text);
             else
-                communication_note->copy_label("Configuração exportada. Contém caminho USB/serial; "
-                                               "conexões precisam ser conferidas ao importar.");
+                communication_note->copy_label(
+                    bc_tr("Configuração exportada. Contém caminho USB/serial; "
+                          "conexões precisam ser conferidas ao importar."));
         }
         json_object_put(c);
     }
@@ -339,8 +342,8 @@
     void communication_load() {
         if (busy || session_active)
             return;
-        auto path = choose_file("Importar configuração de comunicação", "Configuração JSON\t*.json",
-                                false, nullptr);
+        auto path = choose_file(bc_tr("Importar configuração de comunicação"),
+                                bc_tr("Configuração JSON\t*.json"), false, nullptr);
         if (path.empty())
             return;
         bc_error e = {{0}};
@@ -353,8 +356,9 @@
         }
         communication_assign(c);
         json_object_put(c);
-        communication_note->copy_label("Importada para edição. Confira as conexões, autorize a "
-                                       "liberação do driver se necessária e clique Usar seleção.");
+        communication_note->copy_label(
+            bc_tr("Importada para edição. Confira as conexões, autorize a "
+                  "liberação do driver se necessária e clique Usar seleção."));
     }
 
     void communication_transmit() {
@@ -365,7 +369,7 @@
             return;
         if (!json_object_get_boolean(bc_get(config, "connections_checked"))) {
             communication_note->copy_label(
-                "Confira as conexões e marque a confirmação antes de transmitir.");
+                bc_tr("Confira as conexões e marque a confirmação antes de transmitir."));
             json_object_put(config);
             return;
         }
@@ -377,7 +381,7 @@
         char *end = nullptr;
         long n = std::strtol(communication_read->value(), &end, 10);
         if (!end || end == communication_read->value() || *end || n < 0 || n > BC_COMM_MAX) {
-            communication_note->copy_label("Quantidade de leitura inválida (0…4096).");
+            communication_note->copy_label(bc_tr("Quantidade de leitura inválida (0…4096)."));
             json_object_put(config);
             json_object_put(o);
             return;
@@ -393,7 +397,7 @@
                 idle_end == communication_jtag_idle->value() || *idle_end || idle < 0 ||
                 idle > 4096) {
                 communication_note->copy_label(
-                    "JTAG: confira bits (1…32768) e clocks Idle (0…4096).");
+                    bc_tr("JTAG: confira bits (1…32768) e clocks Idle (0…4096)."));
                 json_object_put(config);
                 json_object_put(o);
                 return;
@@ -409,7 +413,7 @@
                     ir_bits < 0 || ir_bits > BC_COMM_MAX * 8 ||
                     (!ir_bits && *communication_jtag_ir_write->value())) {
                     communication_note->copy_label(
-                        "Confira o tamanho e os bytes da instrução IR opcional.");
+                        bc_tr("Confira o tamanho e os bytes da instrução IR opcional."));
                     json_object_put(config);
                     json_object_put(o);
                     return;
@@ -426,7 +430,7 @@
         if (!std::strcmp(bc_str(config, "bus"), "i2c")) {
             long address = std::strtol(communication_address->value(), &end, 0);
             if (!end || end == communication_address->value() || *end) {
-                communication_note->copy_label("Endereço inválido; use decimal ou 0x48.");
+                communication_note->copy_label(bc_tr("Endereço inválido; use decimal ou 0x48."));
                 json_object_put(config);
                 json_object_put(o);
                 return;
@@ -447,21 +451,22 @@
         }
         std::string preview =
             std::string(bc_str(config, "adapter")) + " · " + bc_str(config, "bus") +
-            "\nDispositivo: " + bc_str(config, "device") +
-            "\nEscrita: " + std::string(bc_str(o, "write")).substr(0, 300) +
-            "\nLeitura: " + std::to_string(n) +
-            " bytes\n\nEsta operação pode alterar a PCB. UART pode alterar DTR/RTS "
-            "ao abrir. Ela não executa as proteções elétricas de cada procedimento.";
+            bc_tr("\nDispositivo: ") + bc_str(config, "device") + bc_tr("\nEscrita: ") +
+            std::string(bc_str(o, "write")).substr(0, 300) + bc_tr("\nLeitura: ") +
+            std::to_string(n) +
+            bc_tr(" bytes\n\nEsta operação pode alterar a PCB. UART pode alterar DTR/RTS "
+                  "ao abrir. Ela não executa as proteções elétricas de cada procedimento.");
         if (jtag)
             preview += "\nJTAG: " + std::string(bc_str(o, "register")) + " · " +
                        std::to_string(static_cast<int>(bc_num(o, "bits"))) +
-                       " bits; a abertura reinicia TAP. Varreduras IR podem alterar o "
-                       "funcionamento do alvo.";
+                       bc_tr(" bits; a abertura reinicia TAP. Varreduras IR podem alterar o "
+                             "funcionamento do alvo.");
         if (bc_get(o, "ir_bits"))
-            preview +=
-                "\nIR antes de DR: " + std::to_string(static_cast<int>(bc_num(o, "ir_bits"))) +
-                " bits · " + std::string(bc_str(o, "ir_write")).substr(0, 300);
-        if (fl_choice("%s", "Cancelar", "Transmitir", nullptr, preview.c_str()) != 1) {
+            preview += bc_tr("\nIR antes de DR: ") +
+                       std::to_string(static_cast<int>(bc_num(o, "ir_bits"))) + bc_tr(" bits · ") +
+                       std::string(bc_str(o, "ir_write")).substr(0, 300);
+        if (fl_choice("%s", bc_tr("Cancelar"), bc_tr("Transmitir"), nullptr, preview.c_str()) !=
+            1) {
             json_object_put(config);
             json_object_put(o);
             return;
@@ -471,7 +476,7 @@
         json_object_object_add(v, "operation", o);
         json_object_put(manual_check);
         manual_check = nullptr;
-        communication_output.text("Transação em andamento…");
+        communication_output.text(bc_tr("Transação em andamento…"));
         launch("communication_exchange", "", v);
         json_object_put(v);
     }
@@ -493,8 +498,8 @@
                 json_object_put(communication_devices);
             communication_devices = bc_clone(data);
             communication_filter_devices();
-            communication_note->copy_label(
-                "Lista atualizada. Selecione o dispositivo; enumerar não envia comandos à PCB.");
+            communication_note->copy_label(bc_tr(
+                "Lista atualizada. Selecione o dispositivo; enumerar não envia comandos à PCB."));
         } else if (op == "communication_probe")
             communication_note->copy_label(bc_str(data, "scope"));
         else {
@@ -502,15 +507,16 @@
             json_object_put(manual_check);
             manual_check = json_object_get(bc_get(data, "byte_check"));
             std::string note = manual_check ? bc_measurement_label(manual_check)
-                                            : "Transferência sem critério de comparação";
+                                            : bc_tr("Transferência sem critério de comparação");
             if (manual_check)
                 note += " · " + std::string(bc_str(manual_check, "criterion"));
             communication_note->copy_label(note.c_str());
-            text << note << "\nRecebido (hex): " << bc_str(data, "received")
-                 << "\nBytes escritos: " << bc_num(data, "bytes_written")
-                 << " · lidos: " << bc_num(data, "bytes_read");
+            text << note << bc_tr("\nRecebido (hex): ") << bc_str(data, "received")
+                 << bc_tr("\nBytes escritos: ") << bc_num(data, "bytes_written")
+                 << bc_tr(" · lidos: ") << bc_num(data, "bytes_read");
             if (bc_num(data, "actual_hz"))
-                text << "\nClock efetivo configurado: " << bc_num(data, "actual_hz") << " Hz";
+                text << bc_tr("\nClock efetivo configurado: ") << bc_num(data, "actual_hz")
+                     << " Hz";
             communication_output.text(text.str().c_str());
             communication_output_view->scroll(1, 0);
         }
@@ -576,7 +582,7 @@
     void make_communication() {
         communication_catalog = bc_comm_catalog();
         communication_devices = json_object_new_array();
-        communication_dialog = new Dialog(900, 740, "BPCB · Comunicação da PCB");
+        communication_dialog = new Dialog(900, 740, bc_tr("BPCB · Comunicação da PCB"));
         communication_dialog->minw = 840;
         communication_dialog->minh = 700;
         communication_dialog->size_range(840, 700);
@@ -613,15 +619,15 @@
             place(w, x, y, width, 28);
             return w;
         };
-        place(label("Comunicação da PCB", 23, true), 24, 16, 820, 36);
+        place(label(bc_tr("Comunicação da PCB"), 23, true), 24, 16, 820, 36);
         communication_note =
-            label("Seleção em memória; o fluxo legado usa CH341T/I²C a 20 kHz. Nenhum "
-                  "dispositivo foi consultado.",
+            label(bc_tr("Seleção em memória; o fluxo legado usa CH341T/I²C a 20 kHz. Nenhum "
+                        "dispositivo foi consultado."),
                   13);
         place(communication_note, 24, 54, 820, 44);
-        text("Adaptador", 24, 98, 300);
-        text("Barramento", 314, 98, 100);
-        communication_mode_label = text("Modo CH347", 434, 98, 140);
+        text(bc_tr("Adaptador"), 24, 98, 300);
+        text(bc_tr("Barramento"), 314, 98, 100);
+        communication_mode_label = text(bc_tr("Modo CH347"), 434, 98, 140);
         communication_adapter = choice(24, 124, 270, nullptr);
         for (size_t i = 0; i < json_object_array_length(communication_catalog); i++)
             communication_adapter->add(
@@ -629,83 +635,84 @@
         communication_adapter->value(0);
         communication_bus = choice(314, 124, 100, nullptr);
         communication_ch347_mode =
-            choice(434, 124, 140, "Automático|M0 UARTs|M1 I²C + SPI|M2 HID|M3 JTAG");
-        communication_refresh = new Button("Atualizar dispositivos");
+            choice(434, 124, 140, bc_tr("Automático|M0 UARTs|M1 I²C + SPI|M2 HID|M3 JTAG"));
+        communication_refresh = new Button(bc_tr("Atualizar dispositivos"));
         place(communication_refresh, 594, 124, 240, 32);
-        text("Dispositivo detectado", 24, 163, 740);
+        text(bc_tr("Dispositivo detectado"), 24, 163, 740);
         communication_device = choice(24, 187, 746, nullptr);
-        text("Caminho USB/HID ou porta serial (vazio: somente um dispositivo compatível)", 24, 226,
-             570);
-        text("Série (opcional)", 610, 226, 160);
+        text(bc_tr("Caminho USB/HID ou porta serial (vazio: somente um dispositivo compatível)"),
+             24, 226, 570);
+        text(bc_tr("Série (opcional)"), 610, 226, 160);
         communication_path = input(24, 251, 565, "");
         communication_serial = input(610, 251, 160, "");
-        communication_checked =
-            checkbox("Conferi conexões, GND e níveis lógicos do adaptador e da PCB", 24, 291, 746);
+        communication_checked = checkbox(
+            bc_tr("Conferi conexões, GND e níveis lógicos do adaptador e da PCB"), 24, 291, 746);
         communication_tabs = new SectionTabs(24, 330, 852, 306);
         communication_tabs->labelsize(14);
-        communication_parameters = new Fl_Group(24, 360, 852, 276, "Parâmetros e ligações");
-        text("Clock (Hz)", 40, 371, 180);
+        communication_parameters = new Fl_Group(24, 360, 852, 276, bc_tr("Parâmetros e ligações"));
+        text(bc_tr("Clock (Hz)"), 40, 371, 180);
         communication_hz = input(40, 397, 160, "20000");
-        text("Timeout total (ms)", 220, 371, 150);
+        text(bc_tr("Timeout total (ms)"), 220, 371, 150);
         communication_timeout = input(220, 397, 150, "1000");
-        auto *mode_label = text("Modo (CPOL, CPHA)", 390, 371, 150);
+        auto *mode_label = text(bc_tr("Modo (CPOL, CPHA)"), 390, 371, 150);
         communication_spi_mode = choice(390, 397, 140, "0 (0, 0)|1 (0, 1)|2 (1, 0)|3 (1, 1)");
-        auto *cs_label = text("CS ativo em 0", 550, 371, 130);
+        auto *cs_label = text(bc_tr("CS ativo em 0"), 550, 371, 130);
         communication_cs = choice(550, 397, 130, "AD3|AD4|AD5|AD6|AD7");
-        communication_lsb = checkbox("LSB primeiro", 700, 397, 145);
+        communication_lsb = checkbox(bc_tr("LSB primeiro"), 700, 397, 145);
         communication_spi_widgets = {mode_label, communication_spi_mode, cs_label, communication_cs,
                                      communication_lsb};
-        auto *reg_label = text("Operação JTAG", 390, 371, 150);
+        auto *reg_label = text(bc_tr("Operação JTAG"), 390, 371, 150);
         communication_jtag_register = choice(390, 397, 140, "DR|IR|Reset TAP|Idle TCK");
-        auto *idle_label = text("Clocks Idle", 550, 371, 130);
+        auto *idle_label = text(bc_tr("Clocks Idle"), 550, 371, 130);
         communication_jtag_idle = input(550, 397, 130, "0");
-        auto *ir_bits_label = text("Bits IR (opcional)", 40, 438, 150);
+        auto *ir_bits_label = text(bc_tr("Bits IR (opcional)"), 40, 438, 150);
         communication_jtag_ir_bits = input(40, 464, 150, "0");
-        auto *ir_write_label = text("Instrução IR hexadecimal (opcional)", 210, 438, 470);
+        auto *ir_write_label = text(bc_tr("Instrução IR hexadecimal (opcional)"), 210, 438, 470);
         communication_jtag_ir_write = input(210, 464, 470, "");
         communication_jtag_widgets = {reg_label,      communication_jtag_register,
                                       idle_label,     communication_jtag_idle,
                                       ir_bits_label,  communication_jtag_ir_bits,
                                       ir_write_label, communication_jtag_ir_write};
-        auto *baud_label = text("Baud UART", 40, 438, 150);
+        auto *baud_label = text(bc_tr("Baud UART"), 40, 438, 150);
         communication_baud = input(40, 464, 150, "115200");
-        auto *bits_label = text("Dados", 210, 438, 85);
+        auto *bits_label = text(bc_tr("Dados"), 210, 438, 85);
         communication_bits = choice(210, 464, 85, "7|8");
         communication_bits->value(1);
-        auto *stops_label = text("Parada", 315, 438, 85);
+        auto *stops_label = text(bc_tr("Parada"), 315, 438, 85);
         communication_stops = choice(315, 464, 85, "1|2");
-        auto *parity_label = text("Paridade", 420, 438, 105);
-        communication_parity = choice(420, 464, 105, "Nenhuma|Par|Ímpar");
-        auto *flow_label = text("Fluxo", 545, 438, 135);
-        communication_flow = choice(545, 464, 135, "Nenhum|RTS + CTS");
+        auto *parity_label = text(bc_tr("Paridade"), 420, 438, 105);
+        communication_parity = choice(420, 464, 105, bc_tr("Nenhuma|Par|Ímpar"));
+        auto *flow_label = text(bc_tr("Fluxo"), 545, 438, 135);
+        communication_flow = choice(545, 464, 135, bc_tr("Nenhum|RTS + CTS"));
         communication_dtr = checkbox("DTR", 700, 438, 70);
         communication_rts = checkbox("RTS", 700, 472, 70);
         communication_uart_widgets = {baud_label,         communication_baud,   bits_label,
                                       communication_bits, stops_label,          communication_stops,
                                       parity_label,       communication_parity, flow_label,
                                       communication_flow, communication_dtr,    communication_rts};
-        communication_detach = checkbox(
-            "Linux: autorizar liberação temporária do driver da interface USB", 40, 505, 790);
+        communication_detach =
+            checkbox(bc_tr("Linux: autorizar liberação temporária do driver da interface USB"), 40,
+                     505, 790);
         communication_help_view = display(communication_help);
         place(communication_help_view, 40, 546, 812, 75);
         communication_parameters->end();
-        communication_manual = new Fl_Group(24, 360, 852, 276, "Transferência manual");
-        communication_address_label = text("Endereço I²C (7 bits)", 40, 371, 170);
+        communication_manual = new Fl_Group(24, 360, 852, 276, bc_tr("Transferência manual"));
+        communication_address_label = text(bc_tr("Endereço I²C (7 bits)"), 40, 371, 170);
         communication_address = input(40, 397, 150, "0x48");
-        text("Ler bytes", 210, 371, 120);
+        text(bc_tr("Ler bytes"), 210, 371, 120);
         communication_read = input(210, 397, 120, "1");
-        text("Escrever bytes hex (ex.: 01 A0 FF)", 350, 371, 490);
+        text(bc_tr("Escrever bytes hex (ex.: 01 A0 FF)"), 350, 371, 490);
         communication_write = input(350, 397, 490, "");
         communication_write->maximum_size(BC_COMM_MAX * 3);
-        text("Resposta esperada hex (opcional)", 40, 438, 390);
+        text(bc_tr("Resposta esperada hex (opcional)"), 40, 438, 390);
         communication_expect = input(40, 464, 385, "");
         communication_expect->maximum_size(BC_COMM_MAX * 3);
-        text("Máscara hex (opcional; FF compara todos os bits)", 445, 438, 395);
+        text(bc_tr("Máscara hex (opcional; FF compara todos os bits)"), 445, 438, 395);
         communication_mask = input(445, 464, 395, "");
         communication_mask->maximum_size(BC_COMM_MAX * 3);
-        communication_send = new Button("Transmitir uma vez", 1);
+        communication_send = new Button(bc_tr("Transmitir uma vez"), 1);
         place(communication_send, 40, 508, 210, 34);
-        review_manual = new Button("Ver critérios…");
+        review_manual = new Button(bc_tr("Ver critérios…"));
         place(review_manual, 40, 550, 210, 34);
         review_manual->callback(
             [](Fl_Widget *, void *ctx) {
@@ -715,13 +722,13 @@
             this);
         communication_output_view = display(communication_output);
         place(communication_output_view, 270, 508, 570, 113);
-        communication_output.text(
+        communication_output.text(bc_tr(
             "Transmissão explícita. Não há varredura I²C automática nem repetição de escritas. "
-            "Configure o SPI para ler o mesmo número de bytes enviados.");
+            "Configure o SPI para ler o mesmo número de bytes enviados."));
         communication_manual->end();
-        auto *tools = new Fl_Group(24, 360, 852, 276, "Terminal e exploradores");
-        const char *names[] = {"Terminal UART", "Perfis nomeados", "Explorador I²C",
-                               "JTAG / OpenOCD"};
+        auto *tools = new Fl_Group(24, 360, 852, 276, bc_tr("Terminal e exploradores"));
+        const char *names[] = {bc_tr("Terminal UART"), bc_tr("Perfis nomeados"),
+                               bc_tr("Explorador I²C"), "JTAG / OpenOCD"};
         for (int i = 0; i < 4; i++) {
             auto *b = new Button(names[i]);
             place(b, 60 + (i % 2) * 400, 395 + (i / 2) * 85, 350, 52);
@@ -734,7 +741,7 @@
                 this);
         }
         auto *lab_button =
-            new Button("Laboratório IoT, protocolos, canais, firmware e qualificação");
+            new Button(bc_tr("Laboratório IoT, protocolos, canais, firmware e qualificação"));
         place(lab_button, 60, 565, 750, 38);
         lab_button->callback(
             [](Fl_Widget *, void *v) {
@@ -744,12 +751,12 @@
         tools->end();
         communication_tabs->end();
         communication_tabs->value(communication_parameters);
-        communication_apply = new Button("Usar seleção", 1);
-        communication_probe = new Button("Conferir acesso");
-        communication_export = new Button("Exportar config.");
-        communication_import = new Button("Importar config.");
-        communication_cancel = new Button("Parar");
-        auto *close = new Button("Fechar");
+        communication_apply = new Button(bc_tr("Usar seleção"), 1);
+        communication_probe = new Button(bc_tr("Conferir acesso"));
+        communication_export = new Button(bc_tr("Exportar config."));
+        communication_import = new Button(bc_tr("Importar config."));
+        communication_cancel = new Button(bc_tr("Parar"));
+        auto *close = new Button(bc_tr("Fechar"));
         communication_apply->callback(
             [](Fl_Widget *, void *v) {
                 static_cast<App *>(v)->communication_use();

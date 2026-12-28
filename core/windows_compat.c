@@ -233,7 +233,7 @@ int bc_win_spawn(const char *exe, int *input, int *output, bc_win_child *child, 
     rc = 0;
 done:
     if (rc)
-        snprintf(error, cap, "Não foi possível iniciar o executor Windows (erro %lu).",
+        snprintf(error, cap, bc_tr("Não foi possível iniciar o executor Windows (erro %lu)."),
                  GetLastError());
     if (si.lpAttributeList) {
         if (attributes_ready)

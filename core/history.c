@@ -111,14 +111,14 @@ const char *bc_record_verdict(json_object *record) {
     json_object *summary = bc_get(record, "byte_summary");
     const char *result = bc_str(summary, "verdict");
     if (!strcmp(result, "fail"))
-        return "Comparação reprovada";
+        return bc_tr("Comparação reprovada");
     if (json_object_get_boolean(bc_get(record, "measurement_failed")))
-        return "Medição reprovada";
+        return bc_tr("Medição reprovada");
     if (json_object_get_boolean(bc_get(record, "measurement_inconclusive")) ||
         !strcmp(result, "none"))
-        return "Comparação inconclusiva";
+        return bc_tr("Comparação inconclusiva");
     if (!strcmp(result, "pass"))
-        return "Comparação aprovada";
+        return bc_tr("Comparação aprovada");
     return "";
 }
 
@@ -304,11 +304,13 @@ int bc_history_export(const char *root, const char *id, const char *destination,
                                    : NULL;
         if (!ev && rows && !omitted)
             break;
-        char summary_label[192] = "Resumo de bytes (histórico parcial)";
+        char summary_label[192];
+        snprintf(summary_label, sizeof summary_label, "%s",
+                 bc_tr("Resumo de bytes (histórico parcial)"));
         const char *step = bc_str(omitted, "step_id");
         if (*step && strlen(step) <= 96)
             snprintf(summary_label, sizeof summary_label,
-                     "Resumo de bytes (histórico parcial) · Etapa %s", step);
+                     bc_tr("Resumo de bytes (histórico parcial) · Etapa %s"), step);
         const char *fields[] = {id,
                                 bc_str(record, "started_at"),
                                 bc_str(record, "status"),

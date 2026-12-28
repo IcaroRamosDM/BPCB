@@ -77,20 +77,21 @@ const char *bc_measurement_label(json_object *m) {
         json_object_object_get_ex(m, "byte_comparison", &flag) &&
         (!json_object_is_type(flag, json_type_boolean) || json_object_get_boolean(flag));
     if (!strcmp(v, "pass"))
-        return comparison ? "Comparação aprovada" : "Dentro da faixa";
+        return comparison ? bc_tr("Comparação aprovada") : bc_tr("Dentro da faixa");
     if (!strcmp(v, "fail"))
-        return comparison ? "Comparação reprovada" : "Fora da faixa";
+        return comparison ? bc_tr("Comparação reprovada") : bc_tr("Fora da faixa");
     return comparison || json_object_object_get_ex(m, "expected", NULL) ||
                    json_object_object_get_ex(m, "expected_min", NULL) ||
                    json_object_object_get_ex(m, "expected_max", NULL)
-               ? "Inconclusivo"
-               : "Sem comparação";
+               ? bc_tr("Inconclusivo")
+               : bc_tr("Sem comparação");
 }
 
 /* Comparacoes numericas ficam no nucleo, com criterio visivel e reproduzivel. */
 void bc_assess(json_object *measurement) {
     const char *verdict = "none";
-    char criterion[192] = "Sem referência definida";
+    char criterion[192];
+    snprintf(criterion, sizeof criterion, "%s", bc_tr("Sem referência definida"));
     /* O json-c representa null com um ponteiro nulo. A presença da chave ainda
        importa: um critério recebido sem valor não deve aprovar pelo protocolo. */
     json_object *reference = NULL;
@@ -145,36 +146,37 @@ void bc_assess(json_object *measurement) {
     int has_protocol = json_object_object_get_ex(measurement, "communication_valid", &protocol);
     if (has_comparison && !json_object_is_type(comparison, json_type_boolean)) {
         verdict = "none";
-        snprintf(criterion, sizeof criterion, "Indicador de comparação de bytes inválido");
+        snprintf(criterion, sizeof criterion, bc_tr("Indicador de comparação de bytes inválido"));
     } else if (json_object_get_boolean(comparison)) {
         bc_byte_review review;
         if (json_object_object_get_ex(measurement, "mask_bytes", NULL) &&
             !bc_get(measurement, "mask_bytes")) {
             verdict = "none";
-            snprintf(
-                criterion, sizeof criterion,
-                "Máscara nula. Informe os bits a comparar ou omita a máscara para comparar todos.");
+            snprintf(criterion, sizeof criterion,
+                     bc_tr("Máscara nula. Informe os bits a comparar ou omita a máscara para "
+                           "comparar todos."));
         } else if (!bc_review_bytes(measurement, &review)) {
             verdict = "none";
             snprintf(criterion, sizeof criterion,
-                     "Comparação de bytes inválida ou incompleta. Confira dados e máscara.");
+                     bc_tr("Comparação de bytes inválida ou incompleta. Confira dados e máscara."));
         } else if (!review.considered) {
             verdict = "none";
             snprintf(criterion, sizeof criterion,
-                     "A máscara não selecionou nenhum bit. Revise o critério.");
+                     bc_tr("A máscara não selecionou nenhum bit. Revise o critério."));
         } else if (review.differences) {
             verdict = "fail";
             snprintf(criterion, sizeof criterion,
-                     "Byte %zu, bit %u difere (%02X / %02X). Bits divergentes: %zu de %zu.",
+                     bc_tr("Byte %zu, bit %u difere (%02X / %02X). Bits divergentes: %zu de %zu."),
                      review.first_byte + 1, review.first_bit,
                      (unsigned)review.expected[review.first_byte],
                      (unsigned)review.received[review.first_byte], review.differences,
                      review.considered);
         } else {
             verdict = "pass";
-            snprintf(criterion, sizeof criterion,
-                     "Comparação de %zu bytes. %zu bits conferem. Diferenças ignoradas: %zu.",
-                     review.count, review.considered, review.ignored);
+            snprintf(
+                criterion, sizeof criterion,
+                bc_tr("Comparação de %zu bytes. %zu bits conferem. Diferenças ignoradas: %zu."),
+                review.count, review.considered, review.ignored);
         }
     }
     /* Receber um quadro válido não comprova que seus dados atendem ao ensaio. */
@@ -183,17 +185,16 @@ void bc_assess(json_object *measurement) {
              ((!has_low && !has_high) || (low && high && json_object_get_double(low) == -DBL_MAX &&
                                           json_object_get_double(high) == DBL_MAX))) {
         verdict = isfinite(value) ? "pass" : "fail";
-        snprintf(
-            criterion, sizeof criterion, "%s",
-            isfinite(value)
-                ? "Resposta válida do protocolo/componente; limites elétricos no critério do ensaio"
-                : "Valor de comunicação não finito");
+        snprintf(criterion, sizeof criterion, "%s",
+                 isfinite(value) ? bc_tr("Resposta válida do protocolo/componente; limites "
+                                         "elétricos no critério do ensaio")
+                                 : bc_tr("Valor de comunicação não finito"));
     }
     if (has_protocol &&
         (!json_object_is_type(protocol, json_type_boolean) || !json_object_get_boolean(protocol))) {
         verdict = "fail";
         snprintf(criterion, sizeof criterion,
-                 "Protocolo/componente retornou resposta inválida ou incompleta");
+                 bc_tr("Protocolo/componente retornou resposta inválida ou incompleta"));
     }
     json_object_object_add(measurement, "verdict", json_object_new_string(verdict));
     json_object_object_add(measurement, "criterion", json_object_new_string(criterion));
@@ -230,7 +231,7 @@ json_object *bc_byte_measurement(json_object *result, const char *label, size_t 
         return NULL;
     char position[3 * sizeof step + 1];
     snprintf(position, sizeof position, "%zu", step);
-    const char *title = label && *label ? label : "Resposta esperada";
+    const char *title = label && *label ? label : bc_tr("Resposta esperada");
 
     struct {
         const char *key;
@@ -241,7 +242,7 @@ json_object *bc_byte_measurement(json_object *result, const char *label, size_t 
         {"label", json_object_new_string(title)},
         {"value", json_object_new_int(json_object_get_boolean(matched))},
         {"unit", json_object_new_string("booleano")},
-        {"source", json_object_new_string("Comparação dos bytes recebidos")},
+        {"source", json_object_new_string(bc_tr("Comparação dos bytes recebidos"))},
     };
 
     const size_t count = sizeof fields / sizeof *fields;

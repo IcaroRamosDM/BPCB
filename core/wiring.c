@@ -90,16 +90,19 @@ char *bc_wiring_text(json_object *rows, bc_error *e) {
         bc_fail(e, "Mapa de conexões inválido.");
         return NULL;
     }
-    GString *s = g_string_new("MAPA DE CONEXÕES DECLARADO\nTensões e pinagem precisam de "
-                              "conferência física; o software não as mede automaticamente.\n\n");
+    GString *s =
+        g_string_new(bc_tr("MAPA DE CONEXÕES DECLARADO\nTensões e pinagem precisam de "
+                           "conferência física; o software não as mede automaticamente.\n\n"));
     for (size_t i = 0; i < json_object_array_length(rows); i++) {
         json_object *r = json_object_array_get_idx(rows, i);
-        g_string_append_printf(
-            s, "%s · PCB %s/%s ← %s/%s · %s · %.6g V (máximos PCB %.6g V; adaptador %.6g V)\n%s%s",
-            bc_str(r, "id"), bc_str(r, "connector"), bc_str(r, "pin"), bc_str(r, "channel"),
-            bc_str(r, "adapter_pin"), bc_str(r, "signal"), bc_num(r, "voltage_v"),
-            bc_num(r, "pcb_limit_v"), bc_num(r, "adapter_limit_v"), bc_str(r, "notes"),
-            *bc_str(r, "notes") ? "\n" : "");
+        g_string_append_printf(s,
+                               bc_tr("%s · PCB %s/%s ← %s/%s · %s · %.6g V (máximos PCB %.6g V; "
+                                     "adaptador %.6g V)\n%s%s"),
+                               bc_str(r, "id"), bc_str(r, "connector"), bc_str(r, "pin"),
+                               bc_str(r, "channel"), bc_str(r, "adapter_pin"), bc_str(r, "signal"),
+                               bc_num(r, "voltage_v"), bc_num(r, "pcb_limit_v"),
+                               bc_num(r, "adapter_limit_v"), bc_str(r, "notes"),
+                               *bc_str(r, "notes") ? "\n" : "");
     }
     return g_string_free(s, FALSE);
 }

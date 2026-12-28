@@ -55,7 +55,7 @@ static const struct {
 const char *bc_lab_metric_label(const char *id) {
     for (size_t i = 0; i < sizeof metrics / sizeof *metrics; i++)
         if (!strcmp(id, metrics[i].id))
-            return metrics[i].label;
+            return bc_tr(metrics[i].label);
     return id;
 }
 

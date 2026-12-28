@@ -148,7 +148,7 @@ void bc_plot_draw(cairo_t *cr, json_object *s, json_object *view, double x, doub
             cairo_line_to(cr, right, PY(value));
             cairo_stroke(cr);
             cairo_set_dash(cr, NULL, 0, 0);
-            text(cr, right - 100, PY(value) - 5, 10, i ? "Limite máximo" : "Alvo");
+            text(cr, right - 100, PY(value) - 5, 10, i ? bc_tr("Limite máximo") : bc_tr("Alvo"));
         }
     cairo_set_source_rgb(cr, .08, .44, .34);
     cairo_set_line_width(cr, 1.5);
@@ -187,7 +187,7 @@ void bc_plot_draw(cairo_t *cr, json_object *s, json_object *view, double x, doub
         text(cr, left, bottom + 53, 9, label);
     }
     if (bc_num(s, "dropped") > 0) {
-        snprintf(label, sizeof label, "Amostras antigas removidas da memória: %.0f",
+        snprintf(label, sizeof label, bc_tr("Amostras antigas removidas da memória: %.0f"),
                  bc_num(s, "dropped"));
         text(cr, left, y + h - 7, 8, label);
     }

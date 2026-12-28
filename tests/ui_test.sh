@@ -3,6 +3,7 @@ set -euo pipefail
 project="$(cd "$(dirname "$0")/.." && pwd)"
 build="${1:-$project/build}"
 sandbox="$(mktemp -d /tmp/bancada-ui-regression-XXXXXX)"
+trap 'rm -rf -- "$sandbox"' EXIT
 mkdir -p "$sandbox/bin"
 cat >"$sandbox/bin/xdg-open" <<'READER'
 #!/usr/bin/env sh

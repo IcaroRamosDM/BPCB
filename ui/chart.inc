@@ -156,7 +156,7 @@ public:
         fl_font(FL_HELVETICA, 13);
         fl_color(p.text);
         if (!series.count(selected) || series[selected].points.empty()) {
-            fl_draw("As leituras aparecerão durante o ensaio.", x() + 24, y() + 40);
+            fl_draw(bc_tr("As leituras aparecerão durante o ensaio."), x() + 24, y() + 40);
             fl_pop_clip();
             return;
         }
@@ -210,8 +210,8 @@ public:
             fl_line_style(0);
             fl_draw(label, right - 130, py(value) - 5);
         };
-        horizontal(s.target, "Alvo", p.muted);
-        horizontal(s.limit, "Limite máximo", p.danger);
+        horizontal(s.target, bc_tr("Alvo"), p.muted);
+        horizontal(s.limit, bc_tr("Limite máximo"), p.danger);
         fl_color(p.accent);
         fl_line_style(FL_SOLID, 2);
         for (size_t i = 1; i < points.size(); i++)
@@ -242,7 +242,8 @@ public:
                           s.unit.c_str());
             fl_draw(label, left, bottom + 70);
         } else
-            fl_draw("Clique: cursor A · Shift+clique: B · Roda do mouse: zoom", left, bottom + 70);
+            fl_draw(bc_tr("Clique: cursor A · Shift+clique: B · Roda do mouse: zoom"), left,
+                    bottom + 70);
         fl_pop_clip();
     }
 };
