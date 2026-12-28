@@ -23,6 +23,70 @@ static int read_byte_field(json_object *measurement, const char *key, uint8_t by
     return bc_comm_hex(text, bytes, BC_COMM_MAX, length, &error) == 0 && *length > 0;
 }
 
+/* A máscara efetiva inclui o comprimento real da última palavra JTAG.
+ * Uma máscara válida sem nenhum bit ativo não representa aprovação. */
+int bc_review_bytes(json_object *measurement, bc_byte_review *out) {
+    if (!measurement || !out)
+        return 0;
+    *out = (bc_byte_review){0};
+    size_t n = 0, r = 0, m = 0;
+    if (!read_byte_field(measurement, "expected_bytes", out->expected, &n) ||
+        !read_byte_field(measurement, "received_bytes", out->received, &r) || r != n)
+        return 0;
+    // The byte pair can be shown even when the mask is unusable.
+    out->count = n;
+    memset(out->mask, 255, n);
+    if (json_object_object_get_ex(measurement, "mask_bytes", NULL) &&
+        (!read_byte_field(measurement, "mask_bytes", out->mask, &m) || m != n))
+        return 0;
+    json_object *bits = NULL;
+    if (json_object_object_get_ex(measurement, "comparison_bits", &bits)) {
+        int64_t count = json_object_get_int64(bits);
+        if (!json_object_is_type(bits, json_type_int) || count <= (int64_t)(n - 1) * 8 ||
+            count > (int64_t)n * 8)
+            return 0;
+        if (count % 8)
+            out->mask[n - 1] &= (uint8_t)((1u << (unsigned)(count % 8)) - 1);
+    }
+    for (size_t i = 0; i < n; i++) {
+        unsigned change = out->expected[i] ^ out->received[i];
+        for (unsigned bit = 0; bit < 8; bit++) {
+            unsigned flag = 1u << bit;
+            if (!(out->mask[i] & flag)) {
+                if (change & flag)
+                    out->ignored++;
+                continue;
+            }
+            out->considered++;
+            if (change & flag) {
+                if (!out->differences) {
+                    out->first_byte = i;
+                    out->first_bit = bit;
+                }
+                out->differences++;
+            }
+        }
+    }
+    return 1;
+}
+
+const char *bc_measurement_label(json_object *m) {
+    const char *v = bc_str(m, "verdict");
+    json_object *flag = NULL;
+    const int comparison =
+        json_object_object_get_ex(m, "byte_comparison", &flag) &&
+        (!json_object_is_type(flag, json_type_boolean) || json_object_get_boolean(flag));
+    if (!strcmp(v, "pass"))
+        return comparison ? "Comparação aprovada" : "Dentro da faixa";
+    if (!strcmp(v, "fail"))
+        return comparison ? "Comparação reprovada" : "Fora da faixa";
+    return comparison || json_object_object_get_ex(m, "expected", NULL) ||
+                   json_object_object_get_ex(m, "expected_min", NULL) ||
+                   json_object_object_get_ex(m, "expected_max", NULL)
+               ? "Inconclusivo"
+               : "Sem comparação";
+}
+
 /* Comparacoes numericas ficam no nucleo, com criterio visivel e reproduzivel. */
 void bc_assess(json_object *measurement) {
     const char *verdict = "none";
@@ -83,33 +147,34 @@ void bc_assess(json_object *measurement) {
         verdict = "none";
         snprintf(criterion, sizeof criterion, "Indicador de comparação de bytes inválido");
     } else if (json_object_get_boolean(comparison)) {
-        uint8_t expected_bytes[BC_COMM_MAX], received[BC_COMM_MAX], mask[BC_COMM_MAX];
-        size_t n = 0, r = 0, m = 0;
-        int valid = read_byte_field(measurement, "expected_bytes", expected_bytes, &n) &&
-                    read_byte_field(measurement, "received_bytes", received, &r) && r == n;
-        memset(mask, 255, sizeof mask);
-        if (json_object_object_get_ex(measurement, "mask_bytes", NULL))
-            valid = valid && read_byte_field(measurement, "mask_bytes", mask, &m) && m == n;
-        json_object *bits = NULL;
-        if (json_object_object_get_ex(measurement, "comparison_bits", &bits)) {
-            int64_t count = json_object_get_int64(bits);
-            valid = valid && json_object_is_type(bits, json_type_int) && count > 0 &&
-                    count <= (int64_t)n * 8 && count > (int64_t)(n - 1) * 8;
-            if (valid && count % 8)
-                mask[n - 1] &= (uint8_t)((1u << (unsigned)(count % 8)) - 1);
-        }
-        if (valid) {
-            int matched = 1;
-            for (size_t i = 0; i < n; i++)
-                if ((expected_bytes[i] & mask[i]) != (received[i] & mask[i]))
-                    matched = 0;
-            verdict = matched ? "pass" : "fail";
-            snprintf(criterion, sizeof criterion, "Comparação de %u bytes com máscara%s",
-                     (unsigned)n, bits ? " e comprimento em bits" : "");
-        } else {
+        bc_byte_review review;
+        if (json_object_object_get_ex(measurement, "mask_bytes", NULL) &&
+            !bc_get(measurement, "mask_bytes")) {
+            verdict = "none";
+            snprintf(
+                criterion, sizeof criterion,
+                "Máscara nula. Informe os bits a comparar ou omita a máscara para comparar todos.");
+        } else if (!bc_review_bytes(measurement, &review)) {
             verdict = "none";
             snprintf(criterion, sizeof criterion,
-                     "Comparação de bytes inválida ou incompleta; inconclusivo");
+                     "Comparação de bytes inválida ou incompleta. Confira dados e máscara.");
+        } else if (!review.considered) {
+            verdict = "none";
+            snprintf(criterion, sizeof criterion,
+                     "A máscara não selecionou nenhum bit. Revise o critério.");
+        } else if (review.differences) {
+            verdict = "fail";
+            snprintf(criterion, sizeof criterion,
+                     "Byte %zu, bit %u difere (%02X / %02X). Bits divergentes: %zu de %zu.",
+                     review.first_byte + 1, review.first_bit,
+                     (unsigned)review.expected[review.first_byte],
+                     (unsigned)review.received[review.first_byte], review.differences,
+                     review.considered);
+        } else {
+            verdict = "pass";
+            snprintf(criterion, sizeof criterion,
+                     "Comparação de %zu bytes. %zu bits conferem. Diferenças ignoradas: %zu.",
+                     review.count, review.considered, review.ignored);
         }
     }
     /* Receber um quadro válido não comprova que seus dados atendem ao ensaio. */
@@ -132,4 +197,62 @@ void bc_assess(json_object *measurement) {
     }
     json_object_object_add(measurement, "verdict", json_object_new_string(verdict));
     json_object_object_add(measurement, "criterion", json_object_new_string(criterion));
+}
+
+/* A reprodução e a transação direta usam a mesma decisão da medição.
+ * Um resultado inconclusivo interrompe a sequência sem autorizar nova leitura. */
+void bc_check_response(json_object *result, json_object *operation, int jtag) {
+    json_object *check = json_object_new_object();
+    json_object_object_add(check, "byte_comparison", json_object_new_boolean(1));
+    json_object_object_add(check, "expected_bytes", json_object_get(bc_get(operation, "expect")));
+    json_object_object_add(check, "received_bytes", json_object_get(bc_get(result, "received")));
+    json_object_object_add(check, "communication_valid", json_object_new_boolean(1));
+    if (json_object_object_get_ex(operation, "mask", NULL))
+        json_object_object_add(check, "mask_bytes", json_object_get(bc_get(operation, "mask")));
+    if (jtag)
+        json_object_object_add(check, "comparison_bits",
+                               json_object_get(bc_get(operation, "bits")));
+    bc_assess(check);
+    json_object_object_add(result, "matched",
+                           json_object_new_boolean(!strcmp(bc_str(check, "verdict"), "pass")));
+    json_object_object_add(result, "byte_check", check);
+}
+
+/* Guarde a posição na sequência junto ao resultado. Dois comandos podem ter o
+ * mesmo rótulo, e o trecho detalhado pode ficar fora do limite do histórico. */
+json_object *bc_byte_measurement(json_object *result, const char *label, size_t step) {
+    json_object *check = bc_get(result, "byte_check"), *matched = bc_get(result, "matched");
+    if (!step || !json_object_is_type(check, json_type_object) ||
+        !json_object_is_type(matched, json_type_boolean))
+        return NULL;
+    json_object *event = bc_clone(check);
+    if (!event)
+        return NULL;
+    char position[3 * sizeof step + 1];
+    snprintf(position, sizeof position, "%zu", step);
+    const char *title = label && *label ? label : "Resposta esperada";
+
+    struct {
+        const char *key;
+        json_object *value;
+    } fields[] = {
+        {"type", json_object_new_string("measurement")},
+        {"step_id", json_object_new_string(position)},
+        {"label", json_object_new_string(title)},
+        {"value", json_object_new_int(json_object_get_boolean(matched))},
+        {"unit", json_object_new_string("booleano")},
+        {"source", json_object_new_string("Comparação dos bytes recebidos")},
+    };
+
+    const size_t count = sizeof fields / sizeof *fields;
+    for (size_t i = 0; i < count; i++) {
+        if (!fields[i].value || json_object_object_add(event, fields[i].key, fields[i].value) < 0) {
+            /* O evento já possui as referências anteriores a i. */
+            for (size_t j = i; j < count; j++)
+                json_object_put(fields[j].value);
+            json_object_put(event);
+            return NULL;
+        }
+    }
+    return event;
 }

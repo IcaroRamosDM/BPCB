@@ -32,6 +32,7 @@ CLASS_FRAGMENTS = {
         "ui/document.inc",
         "ui/calibration.inc",
         "ui/history.inc",
+        "ui/byte_review.inc",
         "ui/rigol.inc",
         "ui/communication.inc",
         "ui/communication_tools.inc",

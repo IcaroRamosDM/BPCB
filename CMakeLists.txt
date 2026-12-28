@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(bancada_pcb VERSION 0.16.3 LANGUAGES C CXX)
+project(bancada_pcb VERSION 0.16.4 LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -140,6 +140,22 @@ if(BUILD_GUI)
     target_link_libraries(bancada_pcb PRIVATE bancada_core fltk::fltk fltk::images ${CMAKE_DL_LIBS})
     if(NOT WIN32)
         target_link_libraries(bancada_pcb PRIVATE PkgConfig::FONTCONFIG)
+        # O FLTK 1.4.5 usa Xft diretamente no backend X11 sem Pango deste notebook.
+        # Outros backends e bibliotecas compartilhadas gerenciam as fontes separadamente.
+        get_target_property(fltk_type fltk::fltk TYPE)
+        get_target_property(fltk_links fltk::fltk INTERFACE_LINK_LIBRARIES)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+           AND fltk_type STREQUAL "STATIC_LIBRARY"
+           AND FLTK_VERSION VERSION_EQUAL "1.4.5"
+           AND fltk_links MATCHES "Xft"
+           AND NOT fltk_links MATCHES "wayland|pango"
+        )
+            pkg_check_modules(XFT REQUIRED IMPORTED_TARGET xft)
+            target_sources(bancada_pcb PRIVATE ui/xft_fonts.cpp)
+            target_link_libraries(bancada_pcb PRIVATE PkgConfig::XFT)
+            target_compile_definitions(bancada_pcb PRIVATE BPCB_FLTK_XFT)
+            target_link_options(bancada_pcb PRIVATE "LINKER:--wrap=XftFontOpenPattern")
+        endif()
     endif()
     target_compile_options(bancada_pcb PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     add_dependencies(bancada_pcb bancadas)

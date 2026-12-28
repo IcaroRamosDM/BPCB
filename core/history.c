@@ -84,6 +84,44 @@ json_object *bc_history_begin(const char *root, const char *board, const char *t
     return o;
 }
 
+/* O resumo tem tamanho limitado inclusive depois de esgotar o histórico.
+ * Preserva a primeira causa da maior gravidade, sem copiar os vetores de bytes. */
+static void remember_comparison(json_object *record, json_object *event) {
+    const char *verdict = bc_str(event, "verdict");
+    int rank = !strcmp(verdict, "fail") ? 3 : !strcmp(verdict, "pass") ? 1 : 2;
+    json_object *old = bc_get(record, "byte_summary");
+    if (old && bc_num(old, "rank") >= rank)
+        return;
+    json_object *summary = json_object_new_object();
+    json_object_object_add(summary, "rank", json_object_new_int(rank));
+    json_object_object_add(summary, "verdict",
+                           json_object_new_string(rank == 3   ? "fail"
+                                                  : rank == 2 ? "none"
+                                                              : "pass"));
+    const char *step = bc_str(event, "step_id");
+    if (*step && strlen(step) <= 96)
+        json_object_object_add(summary, "step_id", json_object_new_string(step));
+    const char *criterion = bc_str(event, "criterion");
+    if (strlen(criterion) < 192)
+        json_object_object_add(summary, "criterion", json_object_new_string(criterion));
+    json_object_object_add(record, "byte_summary", summary);
+}
+
+const char *bc_record_verdict(json_object *record) {
+    json_object *summary = bc_get(record, "byte_summary");
+    const char *result = bc_str(summary, "verdict");
+    if (!strcmp(result, "fail"))
+        return "Comparação reprovada";
+    if (json_object_get_boolean(bc_get(record, "measurement_failed")))
+        return "Medição reprovada";
+    if (json_object_get_boolean(bc_get(record, "measurement_inconclusive")) ||
+        !strcmp(result, "none"))
+        return "Comparação inconclusiva";
+    if (!strcmp(result, "pass"))
+        return "Comparação aprovada";
+    return "";
+}
+
 /* Called only by the execution thread. No disk I/O while hardware is active. */
 void bc_history_event(json_object *record, json_object *event) {
     if (!record || !strcmp(bc_str(event, "type"), "manual_state") ||
@@ -101,6 +139,9 @@ void bc_history_event(json_object *record, json_object *event) {
                        json_object_object_get_ex(event, "expected_max", NULL) ||
                        (has_comparison && (!json_object_is_type(comparison, json_type_boolean) ||
                                            json_object_get_boolean(comparison)));
+        if (has_comparison && (!json_object_is_type(comparison, json_type_boolean) ||
+                               json_object_get_boolean(comparison)))
+            remember_comparison(record, event);
         if (!strcmp(verdict, "fail"))
             json_object_object_add(record, "measurement_failed", json_object_new_boolean(1));
         else if (required && strcmp(verdict, "pass"))
@@ -257,8 +298,17 @@ int bc_history_export(const char *root, const char *id, const char *destination,
             i < json_object_array_length(events) ? json_object_array_get_idx(events, i) : NULL;
         if (ev && strcmp(bc_str(ev, "type"), "measurement"))
             continue;
-        if (!ev && rows)
+        /* Keep the original CSV columns. Append a summary only when detail was lost. */
+        json_object *omitted = !ev && json_object_get_boolean(bc_get(record, "events_truncated"))
+                                   ? bc_get(record, "byte_summary")
+                                   : NULL;
+        if (!ev && rows && !omitted)
             break;
+        char summary_label[192] = "Resumo de bytes (histórico parcial)";
+        const char *step = bc_str(omitted, "step_id");
+        if (*step && strlen(step) <= 96)
+            snprintf(summary_label, sizeof summary_label,
+                     "Resumo de bytes (histórico parcial) · Etapa %s", step);
         const char *fields[] = {id,
                                 bc_str(record, "started_at"),
                                 bc_str(record, "status"),
@@ -268,7 +318,7 @@ int bc_history_export(const char *root, const char *id, const char *destination,
                                 bc_str(who, "physical_board"),
                                 bc_str(who, "device"),
                                 bc_str(who, "operator"),
-                                bc_str(ev, "label")};
+                                omitted ? summary_label : bc_str(ev, "label")};
         for (size_t k = 0; k < 10; k++) {
             if (k)
                 fputc(',', f);
@@ -277,8 +327,9 @@ int bc_history_export(const char *root, const char *id, const char *destination,
         fputc(',', f);
         if (ev)
             fprintf(f, "%.17g", bc_num(ev, "value"));
-        const char *tail[] = {bc_str(ev, "unit"), bc_str(ev, "verdict"), bc_str(ev, "criterion"),
-                              bc_str(ev, "source"), bc_str(ev, "timestamp")};
+        const char *tail[] = {bc_str(ev, "unit"), bc_str(omitted ? omitted : ev, "verdict"),
+                              bc_str(omitted ? omitted : ev, "criterion"), bc_str(ev, "source"),
+                              bc_str(ev, "timestamp")};
         for (size_t k = 0; k < 5; k++) {
             fputc(',', f);
             csv(f, tail[k]);

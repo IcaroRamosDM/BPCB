@@ -12,6 +12,39 @@
 #define isfinite __builtin_isfinite
 #endif
 
+static double time_scale(const char *unit) {
+    if (!strcmp(unit, "s"))
+        return 1;
+    if (!strcmp(unit, "ms"))
+        return 0.001;
+    if (!strcmp(unit, "us") || !strcmp(unit, "µs") || !strcmp(unit, "μs"))
+        return 0.000001;
+    return 0;
+}
+
+int bc_convert_reading(double value, const char *from, const char *to, double *out, bc_error *e) {
+    if (!from || !to || !out || !isfinite(value))
+        return bc_fail(e, "Leitura ou unidade inválida.");
+    double factor = 1;
+    if (strcmp(from, to)) {
+        if (!strcmp(from, "V") && !strcmp(to, "mV"))
+            factor = 1000;
+        else if (!strcmp(from, "mV") && !strcmp(to, "V"))
+            factor = 0.001;
+        else {
+            double source = time_scale(from), destination = time_scale(to);
+            if (!source || !destination)
+                return bc_fail(e, "Não é possível converter de %s para %s.", from, to);
+            factor = source / destination;
+        }
+    }
+    double converted = value * factor;
+    if (!isfinite(converted) || (value != 0 && converted == 0))
+        return bc_fail(e, "Leitura fora da faixa numérica.");
+    *out = converted;
+    return 0;
+}
+
 int bc_parse_reading(const char *text, const char *base, const char *display, double *out,
                      bc_error *e) {
     if (!text || strlen(text) > 100)
@@ -23,7 +56,7 @@ int bc_parse_reading(const char *text, const char *base, const char *display, do
             *p = '.';
     errno = 0;
     char *end;
-    double value = strtod(input, &end);
+    double value = g_ascii_strtod(input, &end);
     if (end == input || errno || !isfinite(value))
         return bc_fail(e, "Digite uma leitura finita, por exemplo 10 mV ou 0,010 V.");
     while (isspace((unsigned char)*end))
@@ -32,27 +65,7 @@ int bc_parse_reading(const char *text, const char *base, const char *display, do
     while (tail > end && isspace((unsigned char)tail[-1]))
         *--tail = 0;
     const char *unit = *end ? end : display;
-    double factor = 1;
-    if (!strcmp(base, "V")) {
-        if (!strcmp(unit, "mV"))
-            factor = 0.001;
-        else if (strcmp(unit, "V"))
-            return bc_fail(e, "Use V ou mV; confira a unidade selecionada.");
-    } else if (!strcmp(base, "ms") || !strcmp(base, "s") || !strcmp(base, "us")) {
-        if (!strcmp(unit, "s"))
-            factor = 1000;
-        else if (!strcmp(unit, "us") || !strcmp(unit, "µs") || !strcmp(unit, "μs"))
-            factor = 0.001;
-        else if (strcmp(unit, "ms"))
-            return bc_fail(e, "Use ms, us ou s.");
-        if (!strcmp(base, "s"))
-            factor /= 1000;
-        else if (!strcmp(base, "us"))
-            factor *= 1000;
-    } else if (strcmp(unit, base))
-        return bc_fail(e, "Unidade incompatível com %s.", base);
-    *out = value * factor;
-    return isfinite(*out) ? 0 : bc_fail(e, "Leitura fora da faixa numérica.");
+    return bc_convert_reading(value, unit, base, out, e);
 }
 
 void bc_local_time(const char *iso, char *out, size_t capacity) {

@@ -240,7 +240,7 @@
                             "até 100 mensagens desta abertura. Mensagens podem citar caminhos "
                             "locais. Nenhum envio é automático.",
                             14);
-        diagnostic_instrument = new Fl_Check_Button(
+        diagnostic_instrument = new Check(
             0, 0, 100, 28, "Incluir última consulta ao Rigol (pode conter IP e número de série)");
         diagnostic_instrument->labelsize(14);
         diagnostic_instrument->value(0);

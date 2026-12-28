@@ -106,40 +106,24 @@ int main(void) {
         worker_event("status", message);
         if (bc_get(result, "matched")) {
             int matched = json_object_get_boolean(bc_get(result, "matched"));
-            json_object *measurement = json_object_new_object();
-            json_object_object_add(measurement, "type", json_object_new_string("measurement"));
-            json_object_object_add(measurement, "label",
-                                   json_object_new_string(*bc_str(operation, "label")
-                                                              ? bc_str(operation, "label")
-                                                              : "Resposta esperada"));
-            json_object_object_add(measurement, "value", json_object_new_int(matched));
-            json_object_object_add(measurement, "unit", json_object_new_string("booleano"));
-            json_object_object_add(measurement, "source",
-                                   json_object_new_string("Comparação dos bytes recebidos"));
-            json_object_object_add(measurement, "verdict",
-                                   json_object_new_string(matched ? "pass" : "fail"));
-            json_object_object_add(measurement, "expected", json_object_new_int(1));
-            json_object_object_add(measurement, "tolerance_abs", json_object_new_int(0));
-            json_object_object_add(measurement, "expected_bytes",
-                                   json_object_get(bc_get(operation, "expect")));
-            json_object_object_add(measurement, "received_bytes",
-                                   json_object_get(bc_get(result, "received")));
-            if (bc_get(operation, "mask"))
-                json_object_object_add(measurement, "mask_bytes",
-                                       json_object_get(bc_get(operation, "mask")));
-            char criterion[25000];
-            snprintf(criterion, sizeof criterion, "Esperado: %s; máscara: %s; recebido: %s",
-                     bc_str(operation, "expect"),
-                     bc_get(operation, "mask") ? bc_str(operation, "mask") : "FF em todos os bytes",
-                     bc_str(result, "received"));
-            json_object_object_add(measurement, "criterion", json_object_new_string(criterion));
+            json_object *measurement =
+                bc_byte_measurement(result, bc_str(operation, "label"), i + 1);
+            if (!measurement) {
+                json_object_put(result);
+                worker_event("error",
+                             "Não foi possível registrar o critério. Sequência interrompida.");
+                goto done;
+            }
+            int incomplete = !strcmp(bc_str(measurement, "verdict"), "none");
             puts(json_object_to_json_string_ext(measurement, JSON_C_TO_STRING_PLAIN));
             fflush(stdout);
             json_object_put(measurement);
             if (!matched) {
                 json_object_put(result);
-                worker_event("error",
-                             "Resposta difere do critério declarado; sequência interrompida.");
+                worker_event(
+                    "error",
+                    incomplete ? "Comparação inconclusiva. Sequência interrompida."
+                               : "Resposta difere do critério declarado. Sequência interrompida.");
                 goto done;
             }
         } else

@@ -212,6 +212,11 @@ static void write_record(report *r, json_object *record, int include_plots) {
     pair(r, "Placa física", bc_str(who, "physical_board"));
     pair(r, "Dispositivo", bc_str(who, "device"));
     pair(r, "Operador", bc_str(who, "operator"));
+    if (*bc_record_verdict(record)) {
+        pair(r, "Veredito", bc_record_verdict(record));
+        pair(r, "Etapa", bc_str(bc_get(record, "byte_summary"), "step_id"));
+        pair(r, "Critério de bytes", bc_str(bc_get(record, "byte_summary"), "criterion"));
+    }
     pair(r, "Execução", status_name(bc_str(record, "status")));
     line(r, bc_str(record, "message"), 0);
     line(r, "Medições e critérios", 1);
@@ -222,12 +227,9 @@ static void write_record(report *r, json_object *record, int include_plots) {
         if (strcmp(bc_str(event, "type"), "measurement"))
             continue;
         measurements++;
-        const char *verdict = bc_str(event, "verdict");
-        char *text = g_strdup_printf("%s: %.9g %s | %s", bc_str(event, "label"),
-                                     bc_num(event, "value"), bc_str(event, "unit"),
-                                     !strcmp(verdict, "pass")   ? "Dentro da faixa"
-                                     : !strcmp(verdict, "fail") ? "Fora da faixa"
-                                                                : "Sem comparação");
+        char *text =
+            g_strdup_printf("%s | %s: %.9g %s", bc_measurement_label(event), bc_str(event, "label"),
+                            bc_num(event, "value"), bc_str(event, "unit"));
         line(r, text, 0);
         g_free(text);
         pair(r, "Origem", bc_str(event, "source"));
@@ -246,7 +248,11 @@ static void write_record(report *r, json_object *record, int include_plots) {
         r->y += 5;
     }
     if (!measurements)
-        line(r, "Nenhuma medição concluída foi registrada.", 0);
+        line(r,
+             json_object_get_boolean(bc_get(record, "events_truncated"))
+                 ? "Detalhes das medições indisponíveis neste registro parcial."
+                 : "Nenhuma medição concluída foi registrada.",
+             0);
     json_object *connection = bc_get(snap, "communication");
     if (connection) {
         line(r, "Comunicação utilizada", 1);

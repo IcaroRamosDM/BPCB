@@ -241,6 +241,61 @@ static void scan_and_uart(void) {
     json_object_put(s.config);
 }
 
+static void byte_evidence(void) {
+    json_object *m =
+        json_tokener_parse("{\"byte_comparison\":true,\"communication_valid\":true,"
+                           "\"expected_bytes\":\"12 22\",\"received_bytes\":\"12 23\"}");
+    bc_byte_review review;
+    for (unsigned i = 0; i <= 255; i++) {
+        char mask[8];
+        snprintf(mask, sizeof mask, "FF %02X", i);
+        json_object_object_add(m, "mask_bytes", json_object_new_string(mask));
+        bc_assess(m);
+        unsigned bits = 8;
+        for (unsigned part = i; part; part >>= 1)
+            bits += part & 1u;
+        CHECK(bc_review_bytes(m, &review) && review.considered == bits && review.count == 2);
+        CHECK(!strcmp(bc_str(m, "verdict"), (i & 1u) ? "fail" : "pass"));
+        CHECK(review.differences == (i & 1u) && review.ignored == 1 - (i & 1u));
+        if (i & 1u)
+            CHECK(review.first_byte == 1 && review.first_bit == 0);
+    }
+    json_object_object_add(m, "mask_bytes", json_object_new_string("00 00"));
+    bc_assess(m);
+    CHECK(!strcmp(bc_str(m, "verdict"), "none") && strstr(bc_str(m, "criterion"), "nenhum bit"));
+    json_object_object_add(m, "mask_bytes", json_object_new_string("00 80"));
+    json_object_object_add(m, "comparison_bits", json_object_new_int(9));
+    bc_assess(m);
+    CHECK(!strcmp(bc_str(m, "verdict"), "none"));
+    json_object_object_add(m, "mask_bytes", NULL);
+    bc_assess(m);
+    CHECK(!strcmp(bc_str(m, "verdict"), "none") && !bc_review_bytes(m, &review));
+    CHECK(strstr(bc_str(m, "criterion"), "Máscara nula") != NULL);
+    json_object_put(m);
+}
+
+static void byte_measurement_history(void) {
+    json_object *operation = json_tokener_parse("{\"expect\":\"12 22\",\"mask\":\"00 00\"}");
+    json_object *result = json_tokener_parse("{\"received\":\"12 23\"}");
+    CHECK(!bc_byte_measurement(result, "Entrada", 2));
+    bc_check_response(result, operation, 0);
+    CHECK(!bc_byte_measurement(result, "Entrada", 0));
+    json_object *event = bc_byte_measurement(result, "Entrada", 2);
+    CHECK(event && !bc_get(bc_get(result, "byte_check"), "step_id"));
+    json_object_put(operation);
+    json_object_put(result);
+    bc_assess(event);
+    CHECK(!strcmp(bc_str(event, "step_id"), "2") && !strcmp(bc_str(event, "label"), "Entrada"));
+    CHECK(!strcmp(bc_str(event, "verdict"), "none") &&
+          strstr(bc_str(event, "criterion"), "nenhum bit"));
+    json_object *record = json_tokener_parse("{\"recorded_bytes\":3145728,\"events\":[]}");
+    bc_history_event(record, event);
+    json_object_put(event);
+    CHECK(!strcmp(bc_str(bc_get(record, "byte_summary"), "step_id"), "2"));
+    CHECK(!strcmp(bc_record_verdict(record), "Comparação inconclusiva"));
+    json_object_put(record);
+}
+
 static void byte_assessment(void) {
     json_object *m =
         json_tokener_parse("{\"byte_comparison\":true,\"value\":4628,\"unit\":\"código\","
@@ -397,6 +452,8 @@ static void assess_protocol_and_payload(void) {
 int main(void) {
     assess_extreme_reference();
     reject_null_criteria();
+    byte_evidence();
+    byte_measurement_history();
     byte_assessment();
     reject_truncated_bytes();
     assess_protocol_and_payload();

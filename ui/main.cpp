@@ -20,7 +20,9 @@
 #include <FL/Fl_Tooltip.H>
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Double_Window.H>
-#ifndef _WIN32
+#ifdef BPCB_FLTK_XFT
+#include "xft_fonts.h"
+#elif !defined(_WIN32)
 #include <fontconfig/fontconfig.h>
 #endif
 #include <FL/Fl_Hold_Browser.H>
@@ -42,6 +44,7 @@
 #include <algorithm>
 #include <clocale>
 #include <chrono>
+#include <glib.h>
 #include <ctime>
 #include <cmath>
 #include <csignal>
@@ -66,8 +69,16 @@ namespace {
 #include "job_watch.inc"
 
     struct Palette {
-        Fl_Color bg, panel, text, muted, line, accent, tint, danger;
+        Fl_Color bg, panel, text, muted, line, accent, tint, danger, violet, focus, frame, action;
     } p;
+
+    constexpr Fl_Color black = 0x07070700;
+    constexpr Fl_Color graphite = 0x18181600;
+    constexpr Fl_Color blue = 0x0254FD00;
+    constexpr Fl_Color sky = 0x0B81FF00;
+    constexpr Fl_Color purple = 0x7427F300;
+    constexpr Fl_Color lilac = 0x8D43E300;
+    constexpr Fl_Color yellow = 0xFFD21A00;
 
     bool dark = false;
     constexpr auto card_box = static_cast<Fl_Boxtype>(FL_FREE_BOXTYPE);
@@ -87,16 +98,20 @@ namespace {
         fl_rounded_rect(x, y, w, h, 8);
     }
 
+    void field_border(int x, int y, int w, int h, Fl_Color fill) {
+        fl_color(fill);
+        fl_rounded_rectf(x, y, w, h, 6);
+        fl_color(p.frame);
+        fl_rounded_rect(x, y, w, h, 6);
+    }
+
     void set_palette(bool value) {
         dark = value;
-        p = dark ? Palette{fl_rgb_color(22, 25, 29),    fl_rgb_color(30, 34, 39),
-                           fl_rgb_color(232, 234, 237), fl_rgb_color(160, 169, 181),
-                           fl_rgb_color(58, 65, 74),    fl_rgb_color(107, 215, 174),
-                           fl_rgb_color(38, 66, 58),    fl_rgb_color(235, 112, 117)}
-                 : Palette{fl_rgb_color(244, 245, 247), FL_WHITE,
-                           fl_rgb_color(30, 34, 40),    fl_rgb_color(99, 108, 121),
-                           fl_rgb_color(219, 224, 230), fl_rgb_color(25, 112, 88),
-                           fl_rgb_color(228, 242, 235), fl_rgb_color(171, 45, 57)};
+        // Tinta clara sobre grafite para leitura. Azul saturado fica nas ações.
+        p = dark ? Palette{0x0E101600, graphite,   0xF7F8FD00, 0xC0C5D100, 0x39414E00, 0x88BCFF00,
+                           0x17355F00, 0xFFABAA00, 0xC9ABFF00, sky,        0x7A879B00, sky}
+                 : Palette{0xF4F6FB00, FL_WHITE,   graphite, 0x48556A00, 0xDDE2EC00, blue,
+                           0xE3EDFF00, 0xAB203100, purple,   lilac,      0x737E9100, blue};
         unsigned char r, g, b;
         Fl::get_color(p.bg, r, g, b);
         Fl::background(r, g, b);
@@ -104,8 +119,9 @@ namespace {
         Fl::background2(r, g, b);
         Fl::get_color(p.text, r, g, b);
         Fl::foreground(r, g, b);
+        Fl::set_color(FL_SELECTION_COLOR, dark ? yellow : blue);
         Fl::set_boxtype(card_box, rounded, 1, 1, 2, 2);
-        Fl::set_boxtype(input_box, rounded, 8, 5, 16, 10);
+        Fl::set_boxtype(input_box, field_border, 8, 5, 16, 10);
         Fl::set_boxtype(table_frame, table_border, 1, 1, 2, 2);
     }
 
@@ -113,6 +129,7 @@ namespace {
     public:
         int kind = 0;
         bool selected = false;
+        bool navigation = false;
         // user_data pertence ao callback; o indice precisa de armazenamento proprio.
         std::size_t item_index = 0;
 
@@ -122,38 +139,57 @@ namespace {
             box(FL_FLAT_BOX);
         }
 
+        int handle(int event) override {
+            if (event == FL_ENTER || event == FL_LEAVE)
+                redraw();
+            return Fl_Button::handle(event);
+        }
+
         void draw() override {
-            Fl_Color bg = kind == 1 ? p.accent : kind == 2 ? p.danger : selected ? p.tint : p.panel;
-            Fl_Color fg = (kind == 1 && !dark) || kind == 2 ? FL_WHITE
-                          : kind == 1                       ? p.bg
-                          : selected                        ? p.accent
-                                                            : p.text;
-            if (!active_r()) {
-                bg = fl_color_average(p.panel, p.bg, 0.5f);
-                fg = p.muted;
+            const bool enabled = active_r();
+            const bool strong = enabled && kind != 0;
+            const bool current = enabled && selected;
+            const bool hot = enabled && (Fl::belowmouse() == this || value());
+            Fl_Color fill = hot || current ? p.tint : p.panel;
+            Fl_Color ink = current && !dark ? p.accent : p.text;
+            if (strong) {
+                fill = kind == 3 ? yellow : kind == 2 ? p.danger : p.action;
+                ink = kind == 3 || dark ? black : FL_WHITE;
+                if (hot)
+                    fill = fl_color_average(fill, ink == black ? FL_WHITE : black, 0.90f);
             }
-            if (value())
-                bg = fl_color_average(bg, p.text, 0.85f);
-            fl_color(bg);
-            fl_rounded_rectf(x(), y(), w(), h(), 7);
-            if (kind == 0 && !selected) {
-                fl_color(p.line);
-                fl_rounded_rect(x(), y(), w(), h(), 7);
+            if (!enabled) {
+                fill = p.bg;
+                ink = p.muted;
             }
-            labelcolor(fg);
-            if (kind == 0) {
-                fl_font(labelfont(), labelsize());
-                fl_color(fg);
-                fl_draw(label(), x() + 12, y(), w() - 24, h(), align());
-            } else {
-                fl_font(labelfont(), labelsize());
-                fl_color(fg);
-                fl_draw(label(), x() + 8, y(), w() - 16, h(), align());
+            fl_push_clip(x(), y(), w(), h());
+            fl_color(fill);
+            fl_rounded_rectf(x(), y(), w(), h(), 6);
+            if (!navigation) {
+                fl_color(!enabled         ? p.line
+                         : strong         ? (kind == 3 && !dark ? 0xA4730000 : fill)
+                         : hot || current ? p.accent
+                                          : p.frame);
+                fl_rounded_rect(x(), y(), w(), h(), 6);
+            } else if (current) {
+                fl_color(p.action);
+                fl_rectf(x(), y() + 7, 4, h() - 14);
             }
-            if (Fl::focus() == this) {
-                fl_color(p.accent);
-                fl_rounded_rect(x() + 3, y() + 3, w() - 6, h() - 6, 5);
+            labelcolor(ink);
+            const int inset = navigation ? 14 : 6;
+            const auto font = strong || current ? FL_HELVETICA_BOLD : labelfont();
+            fl_font(font, labelsize());
+            if (!(align() & FL_ALIGN_WRAP) && fl_width(label()) > w() - 2 * inset)
+                fl_font(font, labelsize() - 1);
+            fl_color(ink);
+            fl_draw(label(), x() + inset, y(), w() - 2 * inset, h(),
+                    align() | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+            if (enabled && Fl::focus() == this) {
+                fl_color(strong ? ink : p.focus);
+                fl_rounded_rect(x() + 3, y() + 3, w() - 6, h() - 6, 4);
+                fl_rounded_rect(x() + 4, y() + 4, w() - 8, h() - 8, 3);
             }
+            fl_pop_clip();
         }
     };
 
@@ -162,18 +198,31 @@ namespace {
         Choice() : Fl_Choice(0, 0, 100, 40) {
         }
 
+        int option_width() const {
+            // Margem esquerda e espaço reservado à seta à direita.
+            return w() - 12 - 30;
+        }
+
         void draw() override {
-            rounded(x(), y(), w(), h(), p.panel);
-            fl_push_clip(x() + 12, y() + 2, w() - 42, h() - 4);
+            field_border(x(), y(), w(), h(), active_r() ? p.panel : p.bg);
+            fl_push_clip(x() + 12, y() + 2, option_width(), h() - 4);
             fl_font(textfont(), textsize());
             fl_color(active_r() ? p.text : p.muted);
             if (mvalue())
-                fl_draw(mvalue()->label(), x() + 12, y(), w() - 42, h(),
+                fl_draw(mvalue()->label(), x() + 12, y(), option_width(), h(),
                         FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
             fl_pop_clip();
             fl_color(p.muted);
-            int ax = x() + w() - 21, ay = y() + h() / 2;
-            fl_polygon(ax - 4, ay - 2, ax + 4, ay - 2, ax, ay + 3);
+            int ax = x() + w() - 17, ay = y() + h() / 2;
+            fl_line_style(FL_SOLID | FL_CAP_ROUND, 2);
+            fl_line(ax - 4, ay - 2, ax, ay + 2, ax + 4, ay - 2);
+            fl_line_style(0);
+            // O desenho próprio substitui a indicação de foco nativa do Fl_Choice.
+            if (Fl::focus() == this && active_r()) {
+                fl_color(p.focus);
+                fl_rounded_rect(x() + 2, y() + 2, w() - 4, h() - 4, 6);
+                fl_rounded_rect(x() + 3, y() + 3, w() - 6, h() - 6, 5);
+            }
         }
     };
 
@@ -226,6 +275,8 @@ namespace {
                                                                                           : p.bg);
         w->labelcolor(w->labelsize() <= 13 ? p.muted : p.text);
         w->selection_color(p.tint);
+        if (dynamic_cast<Fl_Tabs *>(w))
+            w->selection_color(p.bg);
         if (auto *v = dynamic_cast<Fl_Input_ *>(w)) {
             v->color(p.panel);
             v->textcolor(p.text);
@@ -233,6 +284,7 @@ namespace {
             v->selection_color(p.tint);
         }
         if (auto *v = dynamic_cast<Fl_Choice *>(w)) {
+            v->selection_color(FL_SELECTION_COLOR);
             v->color(p.panel);
             v->textcolor(p.text);
         }
@@ -247,6 +299,8 @@ namespace {
             v->selection_color(p.tint);
         }
         if (auto *v = dynamic_cast<Fl_Text_Display *>(w)) {
+            if (v->box() == FL_DOWN_BOX || v->box() == FL_DOWN_FRAME)
+                v->box(input_box);
             v->color(p.panel);
             v->textcolor(p.text);
             v->cursor_color(p.accent);
@@ -334,7 +388,8 @@ namespace {
         bc_job *job = nullptr;
         bool busy = false, running = false, close_after = false, valid = false, stale = false,
              mount_changed = false, had_result = false;
-        Fl_Box *brand, *app_label, *footer_bg, *status, *sidebar_card, *board_name, *board_version;
+        Fl_Box *header_bg, *mark, *brand, *app_label, *footer_bg, *status, *sidebar_card,
+            *board_name, *board_version;
         Button *theme, *install, *export_btn, *home_btn, *start, *stop, *mount_btn, *docs_btn,
             *results_btn, *back_btn;
         Fl_Group *home, *work, *sidebar, *content, *test_page, *mount_page, *docs_page,
@@ -348,7 +403,8 @@ namespace {
 
         std::vector<Route> navigation;
         Fl_Box *home_title, *home_description, *home_card, *home_card_title, *pcb_label,
-            *revision_label, *home_note;
+            *revision_label, *home_note, *home_section;
+        std::array<Fl_Box *, 3> step_ids{}, step_hints{};
         Fl_Choice *pcb, *revision;
         Button *open_board, *home_history, *home_rigol, *home_lab, *lab_work, *guide_work;
         std::vector<std::string> pcb_names, revision_ids;
@@ -373,6 +429,7 @@ namespace {
         std::vector<Button *> doc_buttons;
         Fl_Box *results_title, *results_note, *result_details;
         Grid *measurements;
+#include "byte_review.inc"
 #include "package_picker.inc"
 #include "confirmation.inc"
 #include "document.inc"
@@ -425,13 +482,15 @@ namespace {
             Fl::event_dispatch(Popover::dispatch);
             Fl::scheme("base");
             Fl::set_font(FL_HELVETICA, "DejaVu Sans");
-            Fl::set_font(FL_HELVETICA_BOLD, "DejaVu Sans Bold");
+            Fl::set_font(FL_HELVETICA_BOLD, "BDejaVu Sans");
             set_palette(is_dark);
 #ifdef _WIN32
             Fl::set_font(FL_HELVETICA, "Segoe UI");
             Fl::set_font(FL_HELVETICA_BOLD, "Segoe UI Bold");
 #endif
             win.begin();
+            header_bg = new ShellBar(true);
+            mark = new BenchMark();
             back_btn = new Button("←");
             back_btn->labelsize(23);
             back_btn->shortcut(FL_ALT | FL_Left);
@@ -440,8 +499,8 @@ namespace {
                     static_cast<App *>(v)->go_back();
                 },
                 this);
-            brand = label("BPCB", 21, true);
-            app_label = label("BANCADA DE PCBs", 12);
+            brand = label("BPCB", 23, true);
+            app_label = label("Bancada de testes de placas", 13);
             theme = new Button(dark ? "Tema: escuro" : "Tema: claro");
             install = new Button("Instalar bancada");
             export_btn = new Button("Exportar");
@@ -478,12 +537,17 @@ namespace {
             canvas->box(FL_FLAT_BOX);
             canvas->resizable(nullptr);
             home = new Fl_Group(0, 0, 10, 10);
-            home_title = label("Sua bancada, pronta para trabalhar.", 30, true);
+            home_section = label("BANCADAS", 12, true);
+            home_title = label("Selecione a placa", 30, true);
             home_description = label(
                 "Escolha a placa e a revisão para acessar os testes, as conexões e os documentos.",
                 15);
             home_card = card();
             home_card_title = label("Abrir uma bancada", 20, true);
+            step_ids = {new StepNumber("01"), new StepNumber("02"), new StepNumber("03")};
+            step_hints = {label("Use o arquivo .bancada exportado pelo BPCB Studio."),
+                          label("Clique em “Instalar bancada” e confira a origem do pacote."),
+                          label("Escolha a placa e a revisão para acessar os testes.")};
             pcb_label = label("PLACA", 12, true);
             revision_label = label("REVISÃO", 12, true);
             pcb = new Choice();
@@ -497,7 +561,7 @@ namespace {
                     static_cast<App *>(v)->revisions();
                 },
                 this);
-            open_board = new Button("Abrir bancada", 1);
+            open_board = new Button("Abrir bancada", 3);
             open_board->callback(
                 [](Fl_Widget *, void *v) {
                     auto *a = static_cast<App *>(v);
@@ -550,6 +614,10 @@ namespace {
             tests->end();
             mount_btn = new Button("Componentes");
             docs_btn = new Button("Documentação");
+            for (auto *page : {mount_btn, docs_btn}) {
+                page->navigation = true;
+                page->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+            }
             results_btn = new Button("Resultados");
             mount_btn->callback(
                 [](Fl_Widget *, void *v) {
@@ -685,6 +753,13 @@ namespace {
             docs_page->end();
             results_page = new Fl_Group(0, 0, 10, 10);
             results_title = label("Resultados", 27, true);
+            review_results = new Button("Ver critérios…");
+            review_results->callback(
+                [](Fl_Widget *, void *ctx) {
+                    auto *a = static_cast<App *>(ctx);
+                    a->show_review(a->current_record);
+                },
+                this);
             results_note = label("Nenhuma medição realizada.", 14);
             result_details = label("", 13);
             measurements = new Grid();
@@ -697,11 +772,10 @@ namespace {
             work->hide();
             canvas->end();
             viewport->end();
-            footer_bg = new Fl_Box(0, 0, 10, 10);
-            footer_bg->box(FL_FLAT_BOX);
+            footer_bg = new ShellBar(false);
             status = label("Carregando suas bancadas…", 13);
             status->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
-            record_enabled = new Fl_Check_Button(0, 0, 200, 24, "Guardar resultado");
+            record_enabled = new Check(0, 0, 200, 24, "Guardar resultado");
             record_enabled->labelsize(13);
             record_enabled->value(0);
             record_enabled->callback(
@@ -757,6 +831,7 @@ namespace {
             make_confirmation();
             make_document();
             make_calibration();
+            make_review();
             make_history();
             make_rigol();
             make_workspace();
@@ -765,7 +840,7 @@ namespace {
             make_communication_tools();
             make_lab();
             layout();
-            skin(&win);
+            style_main_window();
             fields_scroll->color(p.panel);
             tests->color(p.panel);
             refresh();
@@ -773,6 +848,7 @@ namespace {
         }
 
         ~App() {
+            destroy_review();
             destroy_support();
             destroy_lab();
             destroy_communication_tools();
@@ -811,8 +887,6 @@ namespace {
             expected_display->buffer(nullptr);
             if (cal_library)
                 json_object_put(cal_library);
-            if (history_items)
-                json_object_put(history_items);
             history_detail->buffer(nullptr);
             delete history_dialog;
             delete record_dialog;
@@ -847,10 +921,22 @@ namespace {
                 status->copy_label(s.c_str());
         }
 
+        void style_main_window() {
+            skin(&win);
+            brand->labelcolor(p.text);
+            app_label->labelcolor(p.muted);
+            home_section->labelcolor(p.violet);
+            home_description->labelcolor(p.muted);
+            pcb_label->labelcolor(p.violet);
+            revision_label->labelcolor(p.violet);
+            test_badge->labelcolor(p.violet);
+        }
+
         void toggle_theme() {
             set_palette(!dark);
             theme->copy_label(dark ? "Tema: escuro" : "Tema: claro");
-            skin(&win);
+            style_main_window();
+
             skin(picker);
             skin(document);
             skin(cal_dialog);
@@ -877,12 +963,18 @@ namespace {
 
         void refresh() {
             auto enable = set_enabled;
+
+            if (!running && has_byte_result(current_record))
+                review_results->show();
+            else
+                review_results->hide();
+            enable(review_results, !busy);
             enable(back_btn, (!busy || operation == "inspect") && (picking() || work->visible()));
             enable(install, !busy && !picking());
             enable(export_btn, !busy && profile && work->visible());
             enable(home_btn, !busy && work->visible());
-            enable(pcb, !busy);
-            enable(revision, !busy);
+            enable(pcb, !busy && !pcb_names.empty());
+            enable(revision, !busy && !revision_ids.empty());
             enable(open_board, !busy && !revision_ids.empty());
             enable(tests, !busy);
             enable(mount_btn, !busy);
@@ -903,16 +995,13 @@ namespace {
                 home_btn->hide();
                 start->hide();
                 stop->hide();
+                record_enabled->hide();
+                record_setup->hide();
             } else {
                 export_btn->show();
                 home_btn->show();
                 start->show();
                 stop->show();
-            }
-            if (home->visible()) {
-                record_enabled->hide();
-                record_setup->hide();
-            } else {
                 record_enabled->show();
                 record_setup->show();
             }
@@ -948,18 +1037,68 @@ namespace {
                 enable(theme, true);
         }
 
+        static constexpr int test_row = 48;
+
         void reveal_selected() {
             if (view != "test" || !work->visible())
                 return;
             for (std::size_t i = 0; i < test_buttons.size(); i++)
                 if (test_buttons[i]->selected) {
-                    int top = static_cast<int>(i) * 53, offset = tests->yposition();
+                    int top = static_cast<int>(i) * test_row, offset = tests->yposition();
                     if (top < offset)
                         tests->scroll_to(0, top);
-                    else if (top + 49 > offset + tests->h())
-                        tests->scroll_to(0, std::max(0, top + 49 - tests->h()));
+                    else if (top + test_row > offset + tests->h())
+                        tests->scroll_to(0, std::max(0, top + test_row - tests->h()));
                     break;
                 }
+        }
+
+        void layout_home(int width, int height) {
+            rect(home, 24, 78, width - 48, height - 158);
+            const bool compact = width < 852 || height < 650;
+            const int cw = std::min(820, width - 48);
+            const int cx = (width - cw) / 2;
+            const int top = compact ? 92 : std::min(121, height - 530);
+            const int cy = top + (compact ? 93 : 141);
+            const int ch = compact ? 243 : 308;
+            rect(home_section, cx, top, cw, 20);
+            rect(home_title, cx, top + (compact ? 19 : 29), cw, compact ? 36 : 48);
+            home_title->labelsize(compact ? 24 : 30);
+            rect(home_description, cx, top + (compact ? 53 : 77), cw, compact ? 34 : 42);
+            rect(home_card, cx, cy, cw, ch);
+            rect(home_card_title, cx + 24, cy + (compact ? 7 : 18), cw - 48, 32);
+            const int split = (cw - 60) * 2 / 3;
+            const int field_y = cy + (compact ? 47 : 68);
+            rect(pcb_label, cx + 24, field_y, split, 22);
+            rect(revision_label, cx + 36 + split, field_y, cw - split - 60, 22);
+            rect(pcb, cx + 24, field_y + 27, split, 42);
+            rect(revision, cx + 36 + split, field_y + 27, cw - split - 60, 42);
+            for (size_t i = 0; i < step_ids.size(); ++i) {
+                int y = field_y + static_cast<int>(i) * (compact ? 40 : 49);
+                rect(step_ids[i], cx + 24, y, 32, 32);
+                rect(step_hints[i], cx + 68, y, cw - 92, 32);
+            }
+            if (compact || pcb_names.empty())
+                home_note->hide();
+            else
+                home_note->show();
+            rect(home_note, cx + 24, cy + 154, cw - 48, 44);
+            const int bottom = cy + ch - (compact ? 54 : 66);
+            if (compact) {
+                const int col = (cw - 78) / 4;
+                int left = cx + 24;
+                for (auto *button : {home_history, home_rigol, tools_open, home_lab}) {
+                    rect(button, left, bottom, col, 38);
+                    left += col + 10;
+                }
+                rect(open_board, cx + cw - 208, cy + 131, 184, 39);
+            } else {
+                rect(open_board, cx + cw - 208, bottom, 184, 40);
+                rect(home_history, cx + 24, bottom, 125, 40);
+                rect(home_rigol, cx + 162, bottom, 100, 40);
+                rect(tools_open, cx + 275, bottom, 145, 40);
+                rect(home_lab, cx + 432, bottom, 160, 40);
+            }
         }
 
         void layout() {
@@ -975,7 +1114,9 @@ namespace {
             int w = std::max(1180, physical_w - (vertical ? 16 : 0)),
                 h = std::max(800, physical_h - (horizontal ? 16 : 0));
             rect(viewport, 0, 78, physical_w, physical_h - 158);
-            rect(canvas, 0, 78, w, h - 158);
+            // Só a bancada aberta precisa da área de trabalho rolável.
+            rect(canvas, 0, 78, home->visible() ? physical_w : w,
+                 (home->visible() ? physical_h : h) - 158);
             int nav_y = tests->yposition(), body_y = body->yposition(),
                 fields_y = fields_scroll->yposition(), docs_y = docs_scroll->yposition();
             tests->scroll_to(0, 0);
@@ -983,22 +1124,37 @@ namespace {
             fields_scroll->scroll_to(0, 0);
             docs_scroll->scroll_to(0, 0);
             int pad = 24;
-            rect(back_btn, pad, 16, 38, 36);
-            rect(brand, pad + 52, 17, 76, 27);
-            rect(app_label, pad + 140, 22, 160, 20);
-            int button_y = 16;
+
+            rect(header_bg, 0, 0, physical_w, 78);
+            rect(back_btn, pad, 21, 38, 36);
+            const bool landing = home->visible();
+            const int logo = landing ? 20 : 76;
+            if (landing)
+                back_btn->hide();
+            else
+                back_btn->show();
+            rect(mark, logo, 17, 44, 44);
+            rect(brand, logo + 58, 9, 124, 32);
+            rect(app_label, logo + 59, 42, 220, 21);
+            const int button_y = 21;
             rect(theme, physical_w - pad - 138, button_y, 138, 36);
-            rect(install, physical_w - pad - 310, button_y, 160, 36);
-            rect(export_btn, physical_w - pad - 416, button_y, 94, 36);
-            rect(home_btn, physical_w - pad - 526, button_y, 98, 36);
-            if (physical_w < 1060)
+            rect(install, physical_w - pad - 326, button_y, 176, 36);
+            rect(export_btn, physical_w - pad - 432, button_y, 94, 36);
+            rect(home_btn, physical_w - pad - 542, button_y, 98, 36);
+            if (physical_w < (landing ? 668 : 936))
                 app_label->hide();
             else
                 app_label->show();
-            if (physical_w < 720)
+            if (!landing && physical_w < 790)
                 brand->hide();
             else
                 brand->show();
+            if (!landing && physical_w < 700)
+                mark->hide();
+            else
+                mark->show();
+            if (!app_label->visible())
+                rect(brand, logo + 58, 22, 124, 32);
             rect(footer_bg, 0, physical_h - 66, physical_w, 66);
             rect(status, pad, physical_h - 34, physical_w - 360, 30);
             rect(record_enabled, pad, physical_h - 64, 174, 25);
@@ -1007,30 +1163,8 @@ namespace {
             rect(stop, physical_w - pad - 128, physical_h - 52, 128, 39);
             if (home->visible())
                 rect(status, pad, physical_h - 60, physical_w - 2 * pad, 49);
-            rect(home, pad, 78, w - 2 * pad, h - 158);
-            int cw = std::min(820, w - 2 * pad - 32), cx = (w - cw) / 2,
-                hy = std::max(90, std::min(156, h / 5));
-            rect(home_title, cx, hy, cw, 48);
-            home_title->labelsize(w < 900 ? 26 : 30);
-            rect(home_description, cx, hy + 55, cw, 50);
-            int cy = hy + 122, ch = std::min(290, h - 82 - cy);
-            rect(home_card, cx, cy, cw, ch);
-            rect(home_card_title, cx + 24, cy + 20, cw - 48, 32);
-            int split = (cw - 60) * 2 / 3;
-            rect(pcb_label, cx + 24, cy + 70, split, 22);
-            rect(revision_label, cx + 36 + split, cy + 70, cw - split - 60, 22);
-            rect(pcb, cx + 24, cy + 97, split, 42);
-            rect(revision, cx + 36 + split, cy + 97, cw - split - 60, 42);
-            rect(open_board, cx + cw - 208, cy + ch - 64, 184, 40);
-            rect(home_history, cx + 24, cy + ch - 64, 125, 40);
-            rect(home_rigol, cx + 162, cy + ch - 64, 100, 40);
-            rect(home_note, cx + 24, cy + 154, cw - 48, std::max(40, ch - 234));
-            rect(tools_open, cx + 275, cy + ch - 64, 145, 40);
-            rect(home_lab, cx + 432, cy + ch - 64, 160, 40);
-            if (ch < 235)
-                home_note->hide();
-            else
-                home_note->show();
+
+            layout_home(physical_w, physical_h);
             rect(work, pad, 78, w - 2 * pad, h - 158);
             int sw = w < 920 ? 178 : 216, sx = pad, sy = 78, sh = h - 158;
             rect(sidebar, sx, sy, sw, sh);
@@ -1040,7 +1174,8 @@ namespace {
             rect(tests, sx + 12, sy + 109, sw - 24, std::max(70, sh - 396));
             tests->scroll_to(0, 0);
             for (std::size_t i = 0; i < test_buttons.size(); i++)
-                rect(test_buttons[i], sx + 14, sy + 111 + static_cast<int>(i) * 53, sw - 42, 47);
+                rect(test_buttons[i], sx + 14, sy + 111 + static_cast<int>(i) * test_row, sw - 42,
+                     test_row - 4);
             rect(guide_work, sx + 12, sy + sh - 270, sw - 24, 36);
             rect(lab_work, sx + 12, sy + sh - 226, sw - 24, 36);
             rect(cal_btn, sx + 12, sy + sh - 182, (sw - 30) / 2, 36);
@@ -1053,9 +1188,9 @@ namespace {
             rect(content, x, y, cwidth, cheight);
             for (auto *g : {test_page, mount_page, docs_page, results_page})
                 rect(g, x, y, cwidth, cheight);
-            rect(test_badge, x, y, cwidth, 20);
-            rect(test_title, x, y + 27, cwidth, 36);
-            rect(purpose, x, y + 69, cwidth, 48);
+            rect(test_badge, x, y + 11, cwidth, 20);
+            rect(test_title, x, y + 37, cwidth, 36);
+            rect(purpose, x, y + 75, cwidth, 48);
             rect(body, x, y + 132, cwidth, std::max(120, cheight - 132));
             body->scroll_to(0, 0);
             int bx = x, by = y + 132, bw = cwidth - 16,
@@ -1112,13 +1247,15 @@ namespace {
             rect(docs_scroll, x, y + 126, cwidth, cheight - 126);
             for (std::size_t i = 0; i < doc_buttons.size(); i++)
                 rect(doc_buttons[i], x + 1, y + 128 + static_cast<int>(i) * 62, cwidth - 22, 48);
-            rect(results_title, x, y, cwidth, 40);
+            rect(results_title, x, y, cwidth - 163, 40);
+            rect(review_results, x + cwidth - 155, y + 2, 155, 36);
             rect(results_note, x, y + 52, cwidth, 52);
             rect(result_details, x, y + 116, cwidth, 79);
             rect(measurements, x, y + 214, cwidth, std::max(90, cheight - 214));
-            tests->scroll_to(0, std::clamp(nav_y, 0,
-                                           std::max(0, static_cast<int>(test_buttons.size()) * 53 -
-                                                           tests->h() + 4)));
+            tests->scroll_to(
+                0, std::clamp(nav_y, 0,
+                              std::max(0, static_cast<int>(test_buttons.size()) * test_row -
+                                              tests->h() + 4)));
             fields_scroll->scroll_to(0,
                                      std::clamp(fields_y, 0,
                                                 std::max(0, static_cast<int>(fields.size()) * 76 -
@@ -1166,8 +1303,12 @@ namespace {
             if (!job)
                 return;
             bc_job_acknowledge(job);
+            // O produtor enfileira a conclusão antes de marcar o fim. Se ainda
+            // estiver ativo, a notificação final fará a interface drenar a fila de novo.
+            const bool producer_done = bc_job_finished(job);
+            bool measurements_changed = false;
             json_object *event;
-            while (job && (event = bc_job_next(job))) {
+            while ((event = bc_job_next(job))) {
                 std::string kind = bc_str(event, "type");
                 plot_event(event);
                 ct_event(event);
@@ -1219,36 +1360,25 @@ namespace {
                     std::ostringstream s;
                     s.precision(8);
                     s << bc_num(event, "value");
-                    std::string stamp = bc_str(event, "timestamp");
                     std::string verdict = bc_str(event, "verdict");
-                    measurements->data.push_back({bc_str(event, "label"), s.str(),
-                                                  bc_str(event, "unit"),
-                                                  verdict == "pass"   ? "✓ Dentro da faixa"
-                                                  : verdict == "fail" ? "✕ Fora da faixa"
-                                                                      : "— Sem comparação",
-                                                  bc_str(event, "criterion")});
-                    measurements->update();
+                    std::string marker = verdict == "pass" ? "✓ " : verdict == "fail" ? "✕ " : "— ";
+                    measurements->data.push_back(
+                        {bc_str(event, "label"), s.str(), bc_str(event, "unit"),
+                         marker + bc_measurement_label(event), bc_str(event, "criterion")});
+                    measurements_changed = true;
                     had_result = true;
                 } else if (kind == "confirm") {
                     show_confirmation(event);
                 }
                 json_object_put(event);
             }
-            if (job && !bc_job_finished(job))
+            if (measurements_changed)
+                measurements->update();
+            if (!producer_done)
                 return;
-            if (job) {
-                while ((event = bc_job_next(job))) {
-                    if (!strcmp(bc_str(event, "type"), "finished")) {
-                        if (finished_event)
-                            json_object_put(finished_event);
-                        finished_event = json_object_get(event);
-                    }
-                    json_object_put(event);
-                }
-                unwatch_job(job);
-                bc_job_free(job);
-                job = nullptr;
-            }
+            unwatch_job(job);
+            bc_job_free(job);
+            job = nullptr;
             busy = false;
             auto *end = finished_event;
             finished_event = nullptr;
@@ -1290,10 +1420,22 @@ namespace {
                 confirmation->hide();
                 running = false;
                 set_status(ok ? bc_str(bc_get(end, "data"), "message") : message);
-                results_note->copy_label(
-                    ok ? "Leituras desta execução. ✓/✕ comparam os valores; não aprovam a PCB "
-                         "inteira."
-                       : "Execução interrompida ou falhou. Leituras parciais não validam o teste.");
+                std::string summary = bc_record_verdict(current_record);
+                if (!summary.empty()) {
+                    std::string detail =
+                        bc_str(bc_get(current_record, "byte_summary"), "criterion");
+                    if (!detail.empty())
+                        summary += " · " + detail;
+                    if (!ok)
+                        summary += "\nExecução interrompida. Confira a etapa e os critérios.";
+                    if (json_object_get_boolean(bc_get(current_record, "events_truncated")))
+                        summary += " Histórico parcial.";
+                } else
+                    summary = ok ? "Leituras desta execução. Cada comparação vale para o critério "
+                                   "indicado."
+                                 : "Execução interrompida ou falhou. Leituras parciais não validam "
+                                   "o teste.";
+                results_note->copy_label(summary.c_str());
                 if (*bc_str(end, "history_error"))
                     set_status(std::string("ATENÇÃO: resultado não foi salvo. ") +
                                bc_str(end, "history_error"));
@@ -1334,7 +1476,9 @@ namespace {
                     json_object_put(boards);
                 boards = bc_clone(bc_get(end, "data"));
                 rebuild_boards();
-                set_status("Bancadas carregadas. Nenhum teste em execução.");
+                set_status(pcb_names.empty()
+                               ? "Nenhuma bancada instalada. Nenhum teste em execução."
+                               : "Bancadas carregadas. Nenhum teste em execução.");
                 recovery_guard();
                 if (recovery_blocked) {
                     set_status("Restauração pendente. Confira Ferramentas > Recuperação antes de "
@@ -1377,12 +1521,34 @@ namespace {
                 }
             }
             bool empty = pcb_names.empty();
-            home_card_title->copy_label(empty ? "Nenhuma bancada instalada" : "Abrir uma bancada");
+
+            home_section->copy_label(empty ? "PRIMEIROS PASSOS" : "BANCADAS");
+            home_title->copy_label(empty ? "Prepare sua bancada" : "Selecione a placa");
+            home_card_title->copy_label(empty ? "Como instalar a primeira bancada"
+                                              : "Abrir uma bancada");
             home_description->copy_label(
-                empty ? "Comece instalando um arquivo .bancada. Cada pacote inclui os testes, as "
-                        "conexões e os documentos de uma PCB."
-                      : "Escolha a placa e a revisão para acessar os testes, as conexões e os "
-                        "documentos.");
+                empty ? "A bancada reúne os testes, as conexões e os documentos de uma placa."
+                      : "Confira a revisão antes de abrir os testes, as conexões e os documentos.");
+            install->kind = empty ? 3 : 0;
+            install->redraw();
+            // Uma lista vazia não oferece uma escolha válida. Os atalhos continuam disponíveis.
+            for (Fl_Widget *widget :
+                 std::array<Fl_Widget *, 5>{pcb, revision, pcb_label, revision_label, open_board}) {
+                if (empty)
+                    widget->hide();
+                else
+                    widget->show();
+            }
+            for (size_t i = 0; i < step_ids.size(); ++i) {
+                if (empty) {
+                    step_ids[i]->show();
+                    step_hints[i]->show();
+                } else {
+                    step_ids[i]->hide();
+                    step_hints[i]->hide();
+                }
+            }
+            layout();
             pcb->value(empty ? -1 : 0);
             revisions();
         }
@@ -1425,7 +1591,6 @@ namespace {
                 json_object_put(cal_library);
                 cal_library = nullptr;
             }
-
             cal_unit->value("");
             for (auto *check : cal_checks)
                 check->value(0);
@@ -1462,6 +1627,7 @@ namespace {
                                                                           : bc_str(t, "title"));
                 button->labelsize(14);
                 button->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+                button->navigation = true;
                 button->item_index = i;
                 button->callback(
                     [](Fl_Widget *w, void *v) {
@@ -1510,12 +1676,12 @@ namespace {
                 test = nullptr;
                 page("docs");
             }
-            skin(&win);
+            style_main_window();
             fields_scroll->color(p.panel);
             tests->color(p.panel);
             layout();
             refresh();
-            set_status("Bancada aberta. Escolha um teste para preparar a execução.");
+            set_status("Bancada carregada. Nenhum teste em execução.");
         }
 
         void remember_page() {
@@ -1611,7 +1777,7 @@ namespace {
             fields_scroll->end();
             page("test", false);
             update_preview();
-            skin(&win);
+            style_main_window();
             fields_scroll->color(p.panel);
             tests->color(p.panel);
             layout();
@@ -1941,12 +2107,18 @@ int main(int argc, char **argv) {
     std::setlocale(LC_NUMERIC, "C");
 #ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);
+#endif
+#if !defined(_WIN32) && !defined(BPCB_FLTK_XFT)
     if (!FcInit()) {
         std::fputs("Falha ao inicializar as fontes.\n", stderr);
         return 1;
     }
 #endif
     try {
+#ifdef BPCB_FLTK_XFT
+        // App encerra os trabalhos e destrói as janelas antes da sessão gráfica.
+        XftFonts fonts;
+#endif
         App app;
         app.win.show();
 #ifndef _WIN32

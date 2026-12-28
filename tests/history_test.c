@@ -64,6 +64,8 @@ static void check_late_failure(int limit_bytes) {
     json_object_object_add(reading, "verdict", json_object_new_string("pass"));
     bc_history_event(record, reading);
     assert(json_object_get_boolean(bc_get(record, "measurement_failed")));
+    assert(!strcmp(bc_record_verdict(record), "Comparação reprovada"));
+    assert(!strcmp(bc_str(bc_get(record, "byte_summary"), "verdict"), "fail"));
     assert(json_object_array_length(bc_get(record, "events")) == retained);
     json_object_put(reading);
     json_object_put(record);
@@ -83,6 +85,38 @@ static void check_null_criteria(void) {
         json_object_put(reading);
         json_object_put(record);
     }
+}
+
+static void exported_partial_history(const char *root) {
+    bc_error e = {{0}};
+    char path[4096];
+    json_object *record = bc_history_begin(root, "test", "byte-check", NULL, &e);
+    assert(record);
+    json_object_object_add(record, "recorded_bytes", json_object_new_int(3 * 1024 * 1024));
+    json_object *m = json_tokener_parse(
+        "{\"type\":\"measurement\",\"byte_comparison\":true,"
+        "\"expected_bytes\":\"12 22\",\"received_bytes\":\"12 23\",\"communication_valid\":true}");
+    json_object_object_add(m, "step_id", json_object_new_string("entrada_2"));
+    bc_assess(m);
+    bc_history_event(record, m);
+    assert(!strcmp(bc_str(bc_get(record, "byte_summary"), "step_id"), "entrada_2"));
+    json_object_put(m);
+    json_object *end = json_tokener_parse("{\"type\":\"result\",\"status\":\"ok\"}");
+    assert(!bc_history_finish(root, record, end, &e));
+    json_object_put(end);
+    const char *id = bc_str(record, "id");
+    assert(!bc_path(path, sizeof path, root, "bytes.csv", &e));
+    assert(!bc_history_export(root, id, path, &e));
+    FILE *csv = fopen(path, "r");
+    assert(csv);
+    char output[2048];
+    size_t length = fread(output, 1, sizeof output - 1, csv);
+    output[length] = 0;
+    assert(!fclose(csv));
+    assert(strstr(output, "histórico parcial") && strstr(output, "fail") &&
+           strstr(output, "Byte 2, bit 0") && strstr(output, "Etapa entrada_2"));
+    assert(!bc_history_delete(root, id, &e));
+    json_object_put(record);
 }
 
 int main(int argc, char **argv) {
@@ -168,6 +202,7 @@ int main(int argc, char **argv) {
     list = bc_history_list(root, &e);
     assert(list && json_object_array_length(bc_get(list, "items")) == 3);
     json_object_put(list);
+    exported_partial_history(root);
     json_object_put(v);
     puts("Histórico: opt-in, persistência, falha, cancelamento, execução incompleta, CSV, caminhos "
          "e exclusão OK.");

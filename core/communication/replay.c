@@ -294,19 +294,8 @@ static json_object *replay_tx(void *ctx, json_object *op, bc_error *e) {
         if (received != required) {
             json_object_object_add(result, "matched", json_object_new_boolean(0));
             text(result, "message", "Resposta reproduzida com comprimento incorreto.");
-        }
-        if (bc_get(op, "expect")) {
-            uint8_t expected[BC_COMM_MAX], mask[BC_COMM_MAX];
-            size_t ne = 0, nm = 0;
-            bc_comm_hex(bc_str(op, "expect"), expected, sizeof expected, &ne, e);
-            memset(mask, 255, sizeof mask);
-            if (bc_get(op, "mask"))
-                bc_comm_hex(bc_str(op, "mask"), mask, sizeof mask, &nm, e);
-            int same = ne == received;
-            for (size_t i = 0; same && i < ne; i++)
-                same = (expected[i] & mask[i]) == (b[i] & mask[i]);
-            json_object_object_add(result, "matched", json_object_new_boolean(same));
-        }
+        } else if (bc_get(op, "expect"))
+            bc_check_response(result, op, !strcmp(bus, "jtag"));
     }
     return result;
 }
@@ -427,7 +416,9 @@ json_object *bc_replay_execute(json_object *spec, json_object *operation, json_o
         snprintf(execution.text, sizeof execution.text,
                  "Restam transações não consumidas na captura.");
     }
-    text(r, "status", ok ? "pass" : "fail");
+    int inconclusive =
+        !execution.text[0] && !strcmp(bc_str(bc_get(r, "byte_check"), "verdict"), "none");
+    text(r, "status", ok ? "pass" : inconclusive ? "inconclusive" : "fail");
     if (execution.text[0])
         text(r, "message", execution.text);
     json_object_object_add(r, "simulation", json_object_new_boolean(1));

@@ -247,6 +247,149 @@ public:
     }
 };
 
+struct FrameControls {
+    template <class Field> static void field(Field *control) {
+        control->box(input_box);
+        control->color(p.panel);
+        control->textcolor(p.text);
+        control->labelcolor(p.muted);
+        control->selection_color(p.tint);
+    }
+
+    static Fl_Choice *choice(int x, int y, int w) {
+        auto *control = new Choice();
+        rect(control, x, y, w, 32);
+        field(control);
+        control->selection_color(FL_SELECTION_COLOR);
+        control->textsize(14);
+        return control;
+    }
+
+    static Fl_Button *action(int x, int y, int w, const char *text, bool primary) {
+        auto *control = new Button(text, primary ? 1 : 0);
+        rect(control, x, y, w, 34);
+        return control;
+    }
+};
+
+using WorkbenchFrameEditor = FrameEditor<FrameControls>;
+
+class Check : public Fl_Check_Button {
+public:
+    using Fl_Check_Button::Fl_Check_Button;
+
+    void draw() override {
+        const int left = x() + 3;
+        const int top = y() + (h() - 16) / 2;
+        const bool enabled = active_r();
+        fl_push_clip(x(), y(), w(), h());
+        fl_color(value() && enabled ? p.action : p.panel);
+        fl_rounded_rectf(left, top, 16, 16, 4);
+        fl_color(value() && enabled ? p.action : p.frame);
+        fl_rounded_rect(left, top, 16, 16, 4);
+        if (value()) {
+            fl_color(!enabled ? p.muted : dark ? black : FL_WHITE);
+            fl_line_style(FL_SOLID | FL_CAP_ROUND, 2);
+            fl_line(left + 3, top + 8, left + 7, top + 12, left + 13, top + 4);
+            fl_line_style(0);
+        }
+        if (label() && w() > 26) {
+            fl_color(enabled ? p.text : p.muted);
+            fl_font(labelfont(), labelsize());
+            fl_draw(label(), x() + 24, y(), w() - 24, h(),
+                    FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_WRAP | FL_ALIGN_CLIP);
+        }
+        if (enabled && Fl::focus() == this) {
+            fl_color(p.focus);
+            fl_rounded_rect(left - 3, top - 3, 22, 22, 5);
+        }
+        fl_pop_clip();
+    }
+};
+
+class SectionTabs : public Fl_Tabs {
+public:
+    SectionTabs(int x, int y, int w, int h) : Fl_Tabs(x, y, w, h) {
+        box(FL_FLAT_BOX);
+    }
+
+protected:
+    void draw_tab(int left, int right, int, int height, Fl_Widget *page, int, int) override {
+        const int width = right - left;
+        if (height <= 0 || width <= 0)
+            return;
+        left += tab_offset;
+        const bool current = page->visible();
+        fl_push_clip(left, y(), width, height);
+        fl_color(current || page == push() ? p.tint : p.bg);
+        fl_rectf(left, y(), width, height);
+        fl_color(current ? p.action : p.line);
+        const int line = current ? 3 : 1;
+        fl_rectf(left, y() + height - line, width, line);
+        fl_color(current ? p.accent : p.text);
+        fl_font(page->labelfont(), page->labelsize());
+        fl_draw(page->label(), left, y(), width, height - 2,
+                FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+        if (current && Fl::focus() == this) {
+            fl_color(p.focus);
+            fl_rounded_rect(left + 1, y() + 1, width - 2, height - 2, 4);
+        }
+        fl_pop_clip();
+    }
+};
+
+class ShellBar : public Fl_Box {
+    bool header;
+
+public:
+    explicit ShellBar(bool top) : Fl_Box(0, 0, 1, 1), header(top) {
+    }
+
+    void draw() override {
+        fl_color(p.panel);
+        fl_rectf(x(), y(), w(), h());
+        fl_color(p.line);
+        fl_rectf(x(), header ? y() + h() - 1 : y(), w(), 1);
+    }
+};
+
+// A trilha lembra o editor. O pulso amarelo identifica a bancada de execução.
+class BenchMark : public Fl_Box {
+public:
+    BenchMark() : Fl_Box(0, 0, 44, 44) {
+    }
+
+    void draw() override {
+        fl_color(blue);
+        fl_rounded_rectf(x(), y(), w(), h(), 11);
+        fl_line_style(FL_SOLID, 2);
+        fl_color(FL_WHITE);
+        fl_xyline(x() + 9, y() + 12, x() + 19, y() + 21, x() + 33);
+        fl_xyline(x() + 9, y() + 22, x() + 13, y() + 32, x() + 21);
+        for (auto point : {std::pair<int, int>{9, 12}, {33, 21}, {9, 22}, {21, 32}})
+            fl_pie(x() + point.first - 3, y() + point.second - 3, 6, 6, 0, 360);
+        fl_color(yellow);
+        fl_line_style(FL_SOLID | FL_CAP_ROUND, 3);
+        fl_xyline(x() + 25, y() + 15, x() + 28, y() + 8, x() + 35);
+        fl_line_style(0);
+    }
+};
+
+class StepNumber : public Fl_Box {
+public:
+    explicit StepNumber(const char *text) : Fl_Box(0, 0, 32, 32) {
+        copy_label(text);
+    }
+
+    void draw() override {
+        fl_color(p.tint);
+        fl_rounded_rectf(x(), y(), w(), h(), 8);
+        fl_color(p.accent);
+        fl_font(FL_HELVETICA_BOLD, 14);
+        fl_draw(label(), x(), y(), w(), h(), FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+    }
+};
+
 class Guide : public Fl_Scroll {
     struct Step {
         Fl_Box *box, *number, *title, *body;
@@ -266,7 +409,7 @@ class Guide : public Fl_Scroll {
             fl_measure(step.text.c_str(), tw, th, 0);
             int height = std::max(96, th + 65);
             rect(step.box, x() + 2, yy, width, height);
-            rect(step.number, x() + 14, yy + 12, 24, 24);
+            rect(step.number, x() + 13, yy + 12, 26, 26);
             rect(step.title, x() + 47, yy + 8, width - 58, 35);
             rect(step.body, x() + 47, yy + 45, width - 65, height - 54);
             yy += height + 12;
@@ -299,8 +442,7 @@ public:
             std::string title = nl == std::string::npos ? "Orientação" : block.substr(0, nl);
             std::string content = nl == std::string::npos ? block : block.substr(nl + 1);
             auto *bg = card();
-            auto *num = ::label(std::to_string(index++).c_str(), 13, true);
-            num->align(FL_ALIGN_CENTER);
+            auto *num = new StepNumber(std::to_string(index++).c_str());
             auto *head = ::label(title.c_str(), 14, true);
             auto *body = ::label(content.c_str(), 14);
             body->align(FL_ALIGN_LEFT | FL_ALIGN_TOP | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);

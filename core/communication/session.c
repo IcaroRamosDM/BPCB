@@ -302,14 +302,17 @@ int bc_comm_operation_validate(const char *bus, json_object *o, bc_error *e) {
     if (!strcmp(bus, "i2c") && (!json_object_is_type(bc_get(o, "address"), json_type_int) ||
                                 bc_num(o, "address") < 8 || bc_num(o, "address") > 0x77))
         return bc_fail(e, "Endereço I²C deve ser de 7 bits, entre 8 e 119.");
-    if (bc_get(o, "expect")) {
+    if (json_object_object_get_ex(o, "expect", NULL)) {
         if (!json_object_is_type(bc_get(o, "expect"), json_type_string) ||
+            strlen(bc_str(o, "expect")) !=
+                (size_t)json_object_get_string_len(bc_get(o, "expect")) ||
             bc_comm_hex(bc_str(o, "expect"), buffer, sizeof buffer, &expected, e) < 0 || !n ||
             expected != (size_t)n)
             return bc_fail(e, "Comparação deve ter exatamente os bytes da leitura.");
     }
-    if (bc_get(o, "mask")) {
+    if (json_object_object_get_ex(o, "mask", NULL)) {
         if (!bc_get(o, "expect") || !json_object_is_type(bc_get(o, "mask"), json_type_string) ||
+            strlen(bc_str(o, "mask")) != (size_t)json_object_get_string_len(bc_get(o, "mask")) ||
             bc_comm_hex(bc_str(o, "mask"), buffer, sizeof buffer, &mask, e) < 0 || mask != expected)
             return bc_fail(e, "Máscara exige comparação e o mesmo tamanho.");
     }
@@ -372,7 +375,7 @@ json_object *bc_comm_transaction(bc_comm *s, json_object *o, bc_error *e) {
     const char *bus = bc_str(s->config, "bus");
     if (bc_comm_operation_check(s->config, NULL, o, e) < 0)
         return NULL;
-    uint8_t tx[BC_COMM_MAX], rx[BC_COMM_MAX], expected[BC_COMM_MAX], mask[BC_COMM_MAX];
+    uint8_t tx[BC_COMM_MAX], rx[BC_COMM_MAX];
     size_t size = 0;
     if (bc_comm_hex(bc_str(o, "write"), tx, sizeof tx, &size, e) < 0)
         return NULL;
@@ -432,20 +435,8 @@ json_object *bc_comm_transaction(bc_comm *s, json_object *o, bc_error *e) {
     json_object_object_add(r, "actual_hz",
                            json_object_new_int(s->kind == BC_SERIAL ? 0 : (int)s->actual_hz));
     json_object_object_add(r, "configuration", bc_clone(s->config));
-    if (bc_get(o, "expect")) {
-        size_t unused = 0;
-        bc_comm_hex(bc_str(o, "expect"), expected, sizeof expected, &unused, e);
-        memset(mask, 255, n);
-        if (bc_get(o, "mask"))
-            bc_comm_hex(bc_str(o, "mask"), mask, sizeof mask, &unused, e);
-        if (!strcmp(bus, "jtag") && (unsigned)bc_num(o, "bits") % 8u && n)
-            mask[n - 1] &= (uint8_t)((1u << ((unsigned)bc_num(o, "bits") % 8u)) - 1u);
-        int matched = 1;
-        for (size_t i = 0; i < n; i++)
-            if ((rx[i] & mask[i]) != (expected[i] & mask[i]))
-                matched = 0;
-        json_object_object_add(r, "matched", json_object_new_boolean(matched));
-    }
+    if (bc_get(o, "expect"))
+        bc_check_response(r, o, !strcmp(bus, "jtag"));
     return r;
 }
 

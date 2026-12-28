@@ -38,12 +38,15 @@ typedef struct event {
     struct event *next;
 } event;
 
+enum { EVENT_QUEUE_LIMIT = 512 };
+
 struct bc_job {
     pthread_t thread;
     pthread_mutex_t mutex;
     atomic_int stop, finished;
     event *first, *last;
     unsigned queued;
+    int queue_overflow;
     int notify_fd[2];
     char *operation, *root, *id, *path, *extra;
     json_object *values;
@@ -68,6 +71,7 @@ static void notify(bc_job *j) {
 #endif
 }
 
+/* A fila assume a propriedade do evento. O consumidor pode liberá-lo imediatamente. */
 static void emit(bc_job *j, json_object *o) {
     if (!strcmp(j->operation, "run"))
         json_object_object_add(o, "elapsed_seconds", json_object_new_double(now() - j->started));
@@ -80,7 +84,9 @@ static void emit(bc_job *j, json_object *o) {
     }
     ev->o = o;
     pthread_mutex_lock(&j->mutex);
-    if (j->queued > 512) {
+    /* O consumidor precisa receber a conclusão mesmo quando a fila enche. */
+    if (j->queued >= EVENT_QUEUE_LIMIT && strcmp(bc_str(o, "type"), "finished")) {
+        j->queue_overflow = 1;
         pthread_mutex_unlock(&j->mutex);
         free(ev);
         json_object_put(o);
@@ -102,6 +108,22 @@ static json_object *message(const char *type, const char *text) {
     json_object_object_add(o, "type", json_object_new_string(type));
     json_object_object_add(o, "message", json_object_new_string(text));
     return o;
+}
+
+static int emit_snapshot(bc_job *job, const char *title, json_object *snapshot, bc_error *error) {
+    // O executor ainda vai atualizar a conexão e a mensagem de conclusão.
+    // Uma referência extra manteria os campos mutáveis compartilhados entre as threads.
+    json_object *copy = bc_clone(snapshot);
+    if (!copy)
+        return bc_fail(error, "Memória insuficiente para copiar o estado da execução.");
+    json_object *event = message("snapshot", title);
+    if (json_object_object_add(event, "data", copy) < 0) {
+        json_object_put(copy);
+        json_object_put(event);
+        return bc_fail(error, "Falha ao preparar o estado da execução.");
+    }
+    emit(job, event);
+    return 0;
 }
 
 static double now(void) {
@@ -234,14 +256,17 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
     }
 
     snapshot = bc_clone(request);
+    if (!snapshot) {
+        bc_fail(e, "Memória insuficiente para registrar a execução.");
+        goto done;
+    }
     json_object_object_add(snapshot, "test_definition", bc_clone(t));
     json_object_object_add(snapshot, "pcb", json_object_new_string(bc_str(profile, "pcb")));
     json_object_object_add(snapshot, "revision",
                            json_object_new_string(bc_str(profile, "revision")));
     json_object_object_add(snapshot, "version", json_object_new_string(bc_str(profile, "version")));
-    json_object *start = message("snapshot", bc_str(t, "title"));
-    json_object_object_add(start, "data", json_object_get(snapshot));
-    emit(j, start);
+    if (emit_snapshot(j, bc_str(t, "title"), snapshot, e) < 0)
+        goto done;
     const char *text = json_object_to_json_string_ext(request, JSON_C_TO_STRING_PLAIN);
     send_size = strlen(text) + 1;
     send = malloc(send_size + 1);
@@ -408,6 +433,7 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                     bc_fail(e, "Protocolo de rotina invalido.");
                     atomic_store(&j->stop, 1);
                 } else {
+                    int forward = 0;
                     const char *kind = bc_str(ev, "type");
                     if (!strcmp(kind, "measurement")) {
                         json_object *value = bc_get(ev, "value");
@@ -429,7 +455,7 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                             char stamp[64];
                             strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S %z", &local);
                             json_object_object_add(ev, "timestamp", json_object_new_string(stamp));
-                            emit(j, json_object_get(ev));
+                            forward = 1;
                         }
                     } else if (!strcmp(kind, "confirm")) {
                         if (pending || !*bc_str(ev, "id") ||
@@ -443,10 +469,10 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                             debug_pending = json_object_get_boolean(bc_get(ev, "debug"));
                             pending = 1;
                             snprintf(pending_id, sizeof pending_id, "%s", bc_str(ev, "id"));
-                            emit(j, json_object_get(ev));
+                            forward = 1;
                         }
                     } else if (!strcmp(kind, "sample") && sample_valid(ev))
-                        emit(j, json_object_get(ev));
+                        forward = 1;
                     else if (!strcmp(kind, "status")) {
                         json_object *transport = bc_get(ev, "transport");
                         if (transport) {
@@ -500,12 +526,11 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                                         snapshot, "communication_actual_hz",
                                         json_object_new_double(bc_num(transport, "actual_hz")));
                                 }
-                                json_object *update = message("snapshot", bc_str(t, "title"));
-                                json_object_object_add(update, "data", bc_clone(snapshot));
-                                emit(j, update);
+                                if (emit_snapshot(j, bc_str(t, "title"), snapshot, e) < 0)
+                                    atomic_store(&j->stop, 1);
                             }
                         }
-                        emit(j, json_object_get(ev));
+                        forward = 1;
                     } else if (!strcmp(kind, "done")) {
                         ended = 1;
                         json_object_object_add(snapshot, "message",
@@ -517,7 +542,10 @@ static int native_run(bc_job *j, json_object **result, bc_error *e) {
                         bc_fail(e, "Evento de rotina desconhecido.");
                         atomic_store(&j->stop, 1);
                     }
-                    json_object_put(ev);
+                    if (forward)
+                        emit(j, ev);
+                    else
+                        json_object_put(ev);
                 }
                 size_t consumed = count + 1;
                 used -= consumed;
@@ -954,6 +982,8 @@ finished:
         e.text[0] = 0;
         rc = 1;
     }
+    if (j->queue_overflow)
+        bc_fail(&e, "Fila de eventos cheia. A operação foi interrompida.");
     if (e.text[0])
         rc = -1;
     json_object *end =

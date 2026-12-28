@@ -225,6 +225,29 @@ static json_object *transcript(const char *tx, const uint8_t *rx, size_t n) {
     return spec;
 }
 
+static void replay_byte_masks(void) {
+    bc_error e = {{0}};
+    const uint8_t response[] = {0x12, 0x23};
+    json_object *spec = transcript("01", response, sizeof response);
+    json_object *op = parse("{\"write\":\"01\",\"read\":2,\"expect\":\"12 22\"}");
+    const char *mask[] = {"FF FF", "FF FE", "00 00"};
+    const char *expected[] = {"fail", "pass", "inconclusive"};
+    for (size_t i = 0; i < 3; i++) {
+        text(op, "mask", mask[i]);
+        json_object *result = bc_replay_execute(spec, op, NULL, &e);
+        CHECK(result && !strcmp(bc_str(result, "status"), expected[i]));
+        CHECK(!json_object_get_boolean(bc_get(result, "hardware_accessed")));
+        CHECK(json_object_get_boolean(bc_get(result, "matched")) == (i == 1));
+        json_object_put(result);
+    }
+    json_object_object_add(op, "mask", NULL);
+    CHECK(bc_comm_operation_validate("uart", op, &e) < 0);
+    json_object_object_add(op, "mask", json_object_new_string_len("FF FF\0A", 7));
+    CHECK(bc_comm_operation_validate("uart", op, &e) < 0);
+    json_object_put(op);
+    json_object_put(spec);
+}
+
 static void protocols(void) {
     bc_error e = {{0}};
     const uint8_t crc_input[] = {1, 3, 0, 0, 0, 2};
@@ -393,6 +416,7 @@ static void fuzz(void) {
 
 int main(void) {
     sensors();
+    replay_byte_masks();
     protocols();
     contracts();
     fuzz();

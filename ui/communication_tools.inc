@@ -553,12 +553,12 @@
             ct_editable.push_back(v);
             return v;
         };
-        label_at("Terminal, perfis e exploradores", 24, 18, 950, 32);
+        rect(label("Terminal, perfis e exploradores", 21, true), 24, 18, 950, 32);
         ct_note =
             label_at("Usa o adaptador e as conexões da janela Comunicação da PCB. Nada é enviado "
                      "ao abrir estas ferramentas.",
                      24, 52, 968, 44);
-        ct_tabs = new Fl_Tabs(24, 110, 972, 362);
+        ct_tabs = new SectionTabs(24, 110, 972, 362);
         ct_tabs->labelsize(14);
         ct_uart = new Fl_Group(24, 140, 972, 332, "Terminal UART");
         label_at("Formato de envio/visualização", 40, 153, 300);
@@ -719,8 +719,8 @@
         ct_speed = field("1875", 555, 356, 130);
         label_at("Série USB exata", 705, 329, 259);
         ct_serial = field("", 705, 356, 259);
-        ct_trust = new Fl_Check_Button(40, 407, 550, 28,
-                                       "Conferi a origem do executável e dos scripts OpenOCD");
+        ct_trust =
+            new Check(40, 407, 550, 28, "Conferi a origem do executável e dos scripts OpenOCD");
         ct_trust->labelsize(13);
         ct_editable.push_back(ct_trust);
         ct_preview = button("Preparar prévia", 610, 403, 170, [](Fl_Widget *, void *v) {

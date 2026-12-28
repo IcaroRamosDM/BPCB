@@ -122,7 +122,11 @@
         }
         if (s.size() > 131072)
             s.resize(131072);
+        if (auto *check = bc_get(r, "byte_check"))
+            s = std::string(bc_measurement_label(check)) + " · " + bc_str(check, "criterion") +
+                "\n" + s;
         lx_log_buffer.text(s.c_str());
+        lx_log_view->scroll(1, 0);
         lx_controls();
     }
 
@@ -134,6 +138,8 @@
             set_enabled(w, active);
         set_enabled(lx_stop, busy && operation.rfind("communication_", 0) == 0);
         set_enabled(lx_export, active && lx_last_result);
+        if (review_lab)
+            set_enabled(review_lab, active && bc_get(lx_last_result, "byte_check"));
         if (active && lx_protocol) {
             int mode = lx_protocol->value();
             set_enabled(lx_success, mode == 0);
@@ -840,8 +846,17 @@
         }
         if (handled) {
             lx_result(data, ok ? nullptr : message.c_str());
-            lx_message(ok ? "Operação concluída. Confira o resultado; dados permanecem em memória."
-                          : message.c_str());
+            if (op == "communication_replay" && !strcmp(bc_str(data, "status"), "fail") &&
+                *bc_str(data, "message"))
+                lx_message(bc_str(data, "message"));
+            else if (auto *check = bc_get(data, "byte_check"))
+                lx_message(
+                    (std::string(bc_measurement_label(check)) + " · " + bc_str(check, "criterion"))
+                        .c_str());
+            else
+                lx_message(
+                    ok ? "Operação concluída. Confira o resultado; dados permanecem em memória."
+                       : message.c_str());
             lx_controls();
             return true;
         }
@@ -872,12 +887,12 @@
         lx_dialog->minw = 1020;
         lx_dialog->minh = 700;
         lx_dialog->size_range(1020, 700);
-        lx_label("Componentes, protocolos, canais, capturas e firmware", 24, 18, 972, 32);
+        rect(label("Laboratório e qualificação", 21, true), 24, 18, 972, 32);
         lx_note = label(
             "Seleção e resultados ficam em memória. Abrir estas ferramentas não transmite dados.",
             13);
         rect(lx_note, 24, 53, 972, 44);
-        lx_tabs = new Fl_Tabs(24, 108, 972, 370);
+        lx_tabs = new SectionTabs(24, 108, 972, 370);
         const char *names[] = {"Componentes IoT", "Protocolos UART", "Canais do teste",
                                "Reprodução",      "Firmware",        "Qualificação"};
         for (int i = 0; i < 6; i++) {
@@ -919,10 +934,10 @@
                  "configura o sensor. OLED confirma ACK: confira a imagem visualmente. Apenas os "
                  "campos do componente escolhido são utilizados.",
                  40, 383, 920, 58);
-        lx_button("Preparar prévia", 40, 452, 200, [this] {
+        lx_button("Preparar prévia", 40, 437, 200, [this] {
             lx_preview(lx_iot_request());
         });
-        lx_button("Executar uma vez…", 260, 452, 220, [this] {
+        lx_button("Executar uma vez…", 260, 437, 220, [this] {
             lx_run(lx_iot_request(), "i2c");
         });
         lx_pages[0]->end();
@@ -1011,6 +1026,10 @@
         lx_button("Importar captura JSON…", 40, 151, 280, [this] {
             lx_capture_load();
         });
+        review_example = lx_button("Simular comparação…", 342, 151, 262, [this] {
+            show_review(nullptr, true);
+        });
+        review_example->kind = 3;
         lx_capture_note = label("Sem captura importada.", 13);
         rect(lx_capture_note, 40, 200, 920, 56);
         lx_label("Operação a reproduzir", 40, 275, 410);
@@ -1114,8 +1133,7 @@
         lx_label("Ação", 40, 731, 440);
         lx_fw_action =
             lx_choice("Conferir ferramenta (sem USB)|Gravar e verificar|Verificar", 40, 758, 440);
-        lx_fw_trust =
-            new Fl_Check_Button(500, 758, 460, 32, "Conferi a origem da ferramenta e dos scripts");
+        lx_fw_trust = new Check(500, 758, 460, 32, "Conferi a origem da ferramenta e dos scripts");
         lx_fw_trust->labelsize(13);
         lx_editable.push_back(lx_fw_trust);
         lx_button("Preparar prévia", 40, 815, 220, [this] {
@@ -1199,6 +1217,9 @@
         lx_export = lx_button("Exportar resultado…", 234, 700, 220, [this] {
             lx_save_result();
         });
+        review_lab = lx_button("Ver critérios…", 474, 700, 184, [this] {
+            show_review(bc_get(lx_last_result, "byte_check"));
+        });
         auto *close = lx_button("Fechar", 846, 700, 150, [this] {
             lx_dialog->hide();
         });
@@ -1213,6 +1234,7 @@
             rect(lx_log_view, 24, 572, w - 48, std::max(74, h - 626));
             rect(lx_stop, 24, h - 40, 190, 34);
             rect(lx_export, 234, h - 40, 220, 34);
+            rect(review_lab, 474, h - 40, 184, 34);
             rect(close, w - 174, h - 40, 150, 34);
         };
         lx_dialog->end();

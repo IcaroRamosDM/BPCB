@@ -79,7 +79,9 @@ int Window::handle(int event) {
     if (event == FL_PUSH && Fl::event_button() == FL_LEFT_MOUSE) {
         edge_drag = corner(px, py);
         // Arraste tambem pelo nome BPCB, alem da barra de titulo do sistema.
-        if (!edge_drag && px >= 74 && px <= 210 && py >= 8 && py <= 62)
+        const int drag_end =
+            app && app->home_btn->visible() ? std::min(210, app->home_btn->x()) : 210;
+        if (!edge_drag && px >= 74 && px < drag_end && py >= 8 && py <= 62)
             edge_drag = 16;
         if (edge_drag) {
             drag_x = Fl::event_x_root();

@@ -50,7 +50,7 @@
                                    "BASE 2 (V)", "REFERÊNCIA 2 (V)"})
             cal_headers.push_back(label(header, 12, true));
         for (std::size_t i = 0; i < 4; i++) {
-            auto *check = new Fl_Check_Button(0, 0, 24, 24);
+            auto *check = new Check(0, 0, 24, 24);
             cal_checks.push_back(check);
             cal_labels.push_back(label("", 13));
             std::vector<CommitInput *> row;

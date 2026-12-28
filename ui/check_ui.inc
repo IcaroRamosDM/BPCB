@@ -312,7 +312,7 @@
         wait_job();
         show_history();
         wait_job();
-        if (json_object_array_length(history_items) != 1)
+        if (history_rows.size() != 1 || history_ids.size() != 1)
             throw std::runtime_error("Opt-out não respeitado");
         history_dialog->hide();
         show_session();

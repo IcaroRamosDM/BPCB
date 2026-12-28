@@ -5,7 +5,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define BC_VERSION "0.16.3"
+#define BC_VERSION "0.16.4"
 #define BC_API 2
 
 typedef struct {
@@ -26,6 +26,7 @@ json_object *bc_parse_json(const char *data, size_t size, bc_error *e);
 int bc_utf8(const unsigned char *s, size_t n);
 int bc_sha_file(const char *path, char out[65], bc_error *e);
 int bc_component(const char *text, double *out);
+int bc_convert_reading(double value, const char *from, const char *to, double *out, bc_error *e);
 int bc_parse_reading(const char *text, const char *base_unit, const char *display_unit, double *out,
                      bc_error *e);
 void bc_local_time(const char *iso, char *out, size_t capacity);
@@ -86,9 +87,12 @@ int bc_history_delete(const char *root, const char *id, bc_error *e);
 int bc_history_export(const char *root, const char *id, const char *destination, bc_error *e);
 int bc_job_command(bc_job *job, json_object *command);
 void bc_assess(json_object *measurement);
+const char *bc_record_verdict(json_object *record);
+const char *bc_measurement_label(json_object *measurement);
 int bc_open_document(const char *root, const char *id, const char *name, bc_error *e);
 /* Operacoes demoradas e rotinas nativas ficam fora da thread da interface.
- * Cada evento retornado pertence ao chamador (json_object_put).
+ * Cada evento retornado pertence ao chamador (json_object_put). O produtor
+ * não altera seus dados após a entrega, mesmo que a execução continue.
  * Uma rotina cancelada nunca equivale a desligamento fisico confirmado. */
 bc_job *bc_job_start(const char *operation, const char *root, const char *id, const char *path,
                      const char *extra, json_object *values);

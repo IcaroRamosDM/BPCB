@@ -8,6 +8,20 @@ extern "C" {
 #define BC_COMM_API 1
 #define BC_COMM_MAX 4096
 #define BC_COMM_I2C_READ 1u
+
+/* Normalized byte evidence. Bit zero is the least significant bit.
+ * The first difference is only meaningful when differences > 0. */
+typedef struct {
+    uint8_t expected[BC_COMM_MAX], received[BC_COMM_MAX], mask[BC_COMM_MAX];
+    size_t count, considered, differences, ignored, first_byte;
+    unsigned first_bit;
+} bc_byte_review;
+
+/* On a mask error only count, expected and received are available for display. */
+int bc_review_bytes(json_object *measurement, bc_byte_review *out);
+void bc_check_response(json_object *result, json_object *operation, int jtag);
+/* Pass a one-based operation number. The caller owns the returned measurement. */
+json_object *bc_byte_measurement(json_object *result, const char *label, size_t step);
 typedef struct bc_comm bc_comm;
 
 typedef struct {

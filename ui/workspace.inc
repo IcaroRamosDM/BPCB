@@ -391,9 +391,14 @@
         if (!has_record)
             summary = "Execução interrompida · registro indisponível";
         else if (failed)
-            summary += " · leitura fora da faixa";
+            summary = *bc_record_verdict(current_record) ? bc_record_verdict(current_record)
+                                                         : "Medição reprovada";
         else if (inconclusive)
-            summary = "Execução interrompida · comparação inconclusiva";
+            summary = "Comparação inconclusiva";
+        if (!has_record || failed || inconclusive || std::strcmp(bc_str(end, "status"), "ok"))
+            summary = "Etapa " + std::to_string(session_index + 1) + " interrompida · " + summary;
+        else if (*bc_record_verdict(current_record))
+            summary = bc_record_verdict(current_record);
         auto *step = json_object_array_get_idx(bc_get(session_record, "steps"), session_index);
         if (step) {
             json_object_object_add(step, "summary", json_object_new_string(summary.c_str()));
@@ -623,7 +628,7 @@
         backup_dialog->minw = 850;
         backup_dialog->minh = 600;
         backup_dialog->size_range(850, 600);
-        backup_history = new Fl_Check_Button(24, 20, 400, 28, "Incluir histórico no backup");
+        backup_history = new Check(24, 20, 400, 28, "Incluir histórico no backup");
         backup_history->value(0);
         backup_history->labelsize(14);
         backup_create = new Button("Criar backup");

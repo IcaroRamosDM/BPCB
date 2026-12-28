@@ -186,13 +186,23 @@ print('ferramenta simulada; imagens conferidas no snapshot')
     q = copy.deepcopy(request)
     q.update(expected_sha256=plan["sha256"], program_confirmed=True)
     path.write_text(json.dumps(q))
-    proc = subprocess.Popen(
+    # A sonda grava uma linha depois de validar a cópia e antes de aguardar.
+    # Cancelar antes desse evento mede a carga da máquina, não a operação.
+    previous_size = calls.stat().st_size
+    with subprocess.Popen(
         [cli, "firmware-run", path], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
-    time.sleep(0.2)
-    proc.send_signal(signal.SIGTERM)
-    _, error = proc.communicate(timeout=4)
-    check(proc.returncode != 0 and "cancel" in error.decode().lower())
+    ) as proc:
+        deadline = time.monotonic() + 4
+        while calls.stat().st_size == previous_size and proc.poll() is None:
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.01)
+        started = calls.stat().st_size > previous_size
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+        _, error = proc.communicate(timeout=4)
+    check(started, "A ferramenta simulada não começou a execução")
+    check(proc.returncode != 0 and "cancel" in error.decode().lower(), error.decode())
     # A tool that exits must not leave a background child holding the port/pipe.
     modefile.write_text("fork")
     plan = invoke("firmware-plan", request)

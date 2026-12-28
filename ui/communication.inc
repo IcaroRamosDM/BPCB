@@ -469,6 +469,8 @@
         auto *v = json_object_new_object();
         json_object_object_add(v, "communication", config);
         json_object_object_add(v, "operation", o);
+        json_object_put(manual_check);
+        manual_check = nullptr;
         communication_output.text("Transação em andamento…");
         launch("communication_exchange", "", v);
         json_object_put(v);
@@ -497,18 +499,20 @@
             communication_note->copy_label(bc_str(data, "scope"));
         else {
             std::ostringstream text;
-            text << "Recebido (hex): " << bc_str(data, "received")
+            json_object_put(manual_check);
+            manual_check = json_object_get(bc_get(data, "byte_check"));
+            std::string note = manual_check ? bc_measurement_label(manual_check)
+                                            : "Transferência sem critério de comparação";
+            if (manual_check)
+                note += " · " + std::string(bc_str(manual_check, "criterion"));
+            communication_note->copy_label(note.c_str());
+            text << note << "\nRecebido (hex): " << bc_str(data, "received")
                  << "\nBytes escritos: " << bc_num(data, "bytes_written")
                  << " · lidos: " << bc_num(data, "bytes_read");
             if (bc_num(data, "actual_hz"))
                 text << "\nClock efetivo configurado: " << bc_num(data, "actual_hz") << " Hz";
-            if (bc_get(data, "matched"))
-                text << "\nComparação: "
-                     << (json_object_get_boolean(bc_get(data, "matched")) ? "corresponde"
-                                                                          : "DIFERE do esperado");
-            text << "\nResultado em memória. A comparação se limita aos bytes informados.";
             communication_output.text(text.str().c_str());
-            communication_note->copy_label("Transação concluída. Confira os dados recebidos.");
+            communication_output_view->scroll(1, 0);
         }
         return true;
     }
@@ -524,6 +528,7 @@
                 w != communication_output_view)
                 set_enabled(w, enabled);
         }
+        set_enabled(review_manual, enabled && manual_check);
         set_enabled(communication_cancel, busy && operation.rfind("communication_", 0) == 0);
         if (!std::strcmp(communication_bus_id(), "uart"))
             communication_hz->deactivate();
@@ -603,7 +608,7 @@
             return w;
         };
         auto checkbox = [&](const char *name, int x, int y, int width) {
-            auto *w = new Fl_Check_Button(0, 0, 1, 1, name);
+            auto *w = new Check(0, 0, 1, 1, name);
             w->labelsize(13);
             place(w, x, y, width, 28);
             return w;
@@ -636,7 +641,7 @@
         communication_serial = input(610, 251, 160, "");
         communication_checked =
             checkbox("Conferi conexões, GND e níveis lógicos do adaptador e da PCB", 24, 291, 746);
-        communication_tabs = new Fl_Tabs(24, 330, 852, 306);
+        communication_tabs = new SectionTabs(24, 330, 852, 306);
         communication_tabs->labelsize(14);
         communication_parameters = new Fl_Group(24, 360, 852, 276, "Parâmetros e ligações");
         text("Clock (Hz)", 40, 371, 180);
@@ -700,6 +705,14 @@
         communication_mask->maximum_size(BC_COMM_MAX * 3);
         communication_send = new Button("Transmitir uma vez", 1);
         place(communication_send, 40, 508, 210, 34);
+        review_manual = new Button("Ver critérios…");
+        place(review_manual, 40, 550, 210, 34);
+        review_manual->callback(
+            [](Fl_Widget *, void *ctx) {
+                auto *a = static_cast<App *>(ctx);
+                a->show_review(a->manual_check);
+            },
+            this);
         communication_output_view = display(communication_output);
         place(communication_output_view, 270, 508, 570, 113);
         communication_output.text(

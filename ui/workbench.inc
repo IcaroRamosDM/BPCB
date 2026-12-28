@@ -186,9 +186,9 @@
         json_object_put(effective);
         json_object_put(v);
         text.text(summary.c_str());
-        auto *checked = new Fl_Check_Button(
-            24, 578, 912, 32,
-            "Conferi a revisão da PCB, os pinos, os níveis e as conexões desta execução");
+        auto *checked =
+            new Check(24, 578, 912, 32,
+                      "Conferi a revisão da PCB, os pinos, os níveis e as conexões desta execução");
         checked->labelcolor(p.text);
         checked->labelsize(14);
         auto *note = label("Configurar ou associar canais retorna à preparação. A conferência vale "
